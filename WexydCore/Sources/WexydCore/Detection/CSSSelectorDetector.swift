@@ -27,7 +27,7 @@ public struct CSSSelectorDetector: ChangeDetector {
         do {
             extracted = try Self.extract(selector: selector, from: current.bodyText)
         } catch {
-            return .failed("Selektor „\(selector)“ ist ungültig oder nicht auswertbar.")
+            return .failed("Invalid or unparsable selector: \(selector)")
         }
 
         let fingerprint = Self.prefix + FNV1a.hexDigest(Data(extracted.utf8))
@@ -35,7 +35,7 @@ public struct CSSSelectorDetector: ChangeDetector {
             fingerprint: fingerprint,
             fetchedAt: current.fetchedAt,
             httpStatus: current.statusCode,
-            excerpt: extracted.isEmpty ? "(kein Treffer für „\(selector)“)" : extracted
+            excerpt: extracted.isEmpty ? "(no match for “\(selector)”)" : extracted
         )
 
         guard let previous, previous.fingerprint.hasPrefix(Self.prefix) else {
@@ -45,7 +45,7 @@ public struct CSSSelectorDetector: ChangeDetector {
             return .unchanged(snapshot)
         }
         return .changed(snapshot, ChangeDescription(
-            summary: "Der überwachte Bereich („\(selector)“) hat sich geändert.",
+            reason: .regionChanged(selector: selector),
             previousExcerpt: previous.excerpt,
             currentExcerpt: snapshot.excerpt
         ))

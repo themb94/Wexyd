@@ -9,17 +9,55 @@ public enum CheckOutcome: Sendable, Equatable {
     case failed(String)
 }
 
-/// Beschreibung einer erkannten Änderung: eine Zusammenfassung plus optional
+/// Der strukturierte Grund einer Änderung. Bewusst sprachneutral: Der Core
+/// legt fest, *was* passiert ist; die Platform-Shell übersetzt das in die
+/// jeweils gewählte Anzeigesprache. So bleibt der Core lokalisierungsfrei und
+/// die Übersetzung liegt komplett in der (austauschbaren) Shell.
+public enum ChangeReason: Sendable, Equatable {
+    /// Roh-/Gesamtinhalt der Seite hat sich geändert (`anyChange`).
+    case contentChanged
+    /// Der als relevant erkannte Inhalt hat sich geändert (automatische Erkennung).
+    case relevantContentChanged
+    /// Ein Keyword ist aufgetaucht.
+    case keywordAppeared(String)
+    /// Ein Keyword ist verschwunden.
+    case keywordDisappeared(String)
+    /// Der per CSS-Selektor überwachte Bereich hat sich geändert.
+    case regionChanged(selector: String)
+
+    /// Englischer Standardtext — Basissprache und Fallback. Nicht-macOS-Consumer
+    /// (und die Shell als Rückfallebene) verwenden diesen Text unverändert.
+    public var englishSummary: String {
+        switch self {
+        case .contentChanged:
+            return "The page content changed."
+        case .relevantContentChanged:
+            return "The relevant page content changed."
+        case .keywordAppeared(let keyword):
+            return "“\(keyword)” appeared on the page."
+        case .keywordDisappeared(let keyword):
+            return "“\(keyword)” disappeared from the page."
+        case .regionChanged(let selector):
+            return "The monitored area (“\(selector)”) changed."
+        }
+    }
+}
+
+/// Beschreibung einer erkannten Änderung: der strukturierte Grund plus optional
 /// ein Vorher/Nachher-Auszug für die „was hat sich geändert"-Anzeige.
 public struct ChangeDescription: Sendable, Equatable {
-    public var summary: String
+    public var reason: ChangeReason
     /// Auszug des vorherigen Stands (falls vorhanden).
     public var previousExcerpt: String?
     /// Auszug des aktuellen Stands (falls vorhanden).
     public var currentExcerpt: String?
 
-    public init(summary: String, previousExcerpt: String? = nil, currentExcerpt: String? = nil) {
-        self.summary = summary
+    /// Englischer Fallback-Text; die macOS-Shell lokalisiert stattdessen über
+    /// `reason`.
+    public var summary: String { reason.englishSummary }
+
+    public init(reason: ChangeReason, previousExcerpt: String? = nil, currentExcerpt: String? = nil) {
+        self.reason = reason
         self.previousExcerpt = previousExcerpt
         self.currentExcerpt = currentExcerpt
     }

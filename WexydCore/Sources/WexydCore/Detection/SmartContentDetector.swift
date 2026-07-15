@@ -31,7 +31,7 @@ public struct SmartContentDetector: ChangeDetector {
             return .unchanged(snapshot)
         }
         return .changed(snapshot, ChangeDescription(
-            summary: "Der relevante Seiteninhalt hat sich geändert.",
+            reason: .relevantContentChanged,
             previousExcerpt: previous.excerpt,
             currentExcerpt: snapshot.excerpt
         ))

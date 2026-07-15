@@ -45,7 +45,7 @@ public struct RuleBasedDetector: ChangeDetector {
             fingerprint: isPresent ? Self.presentFingerprint : Self.absentFingerprint,
             fetchedAt: current.fetchedAt,
             httpStatus: current.statusCode,
-            excerpt: isPresent ? "Keyword „\(keyword)“ vorhanden" : "Keyword „\(keyword)“ nicht vorhanden"
+            excerpt: isPresent ? "Keyword “\(keyword)” present" : "Keyword “\(keyword)” absent"
         )
 
         // Kein Vorzustand — oder ein Fingerprint aus einer anderen Regel
@@ -61,11 +61,11 @@ public struct RuleBasedDetector: ChangeDetector {
         // Die Präsenz hat gewechselt — Alarm nur in der abonnierten Richtung;
         // der Rückweg (z. B. wieder ausverkauft) aktualisiert nur die Baseline.
         if isPresent == triggersWhenPresent {
-            let summary = triggersWhenPresent
-                ? "„\(keyword)“ ist auf der Seite aufgetaucht."
-                : "„\(keyword)“ ist von der Seite verschwunden."
+            let reason: ChangeReason = triggersWhenPresent
+                ? .keywordAppeared(keyword)
+                : .keywordDisappeared(keyword)
             return .changed(snapshot, ChangeDescription(
-                summary: summary,
+                reason: reason,
                 previousExcerpt: previous.excerpt,
                 currentExcerpt: snapshot.excerpt
             ))
