@@ -16,10 +16,10 @@ public struct RuleBasedDetector: ChangeDetector {
         switch watch.rule {
         case .smartContent:
             return smart.assess(current: current, previous: previous, watch: watch)
-        case .anyChange, .cssSelector:
-            // .cssSelector ist noch nicht umgesetzt und verhält sich bis dahin
-            // wie .anyChange (siehe ARCHITECTURE.md, Roadmap).
+        case .anyChange:
             return rawFallback.assess(current: current, previous: previous, watch: watch)
+        case .cssSelector(let selector):
+            return CSSSelectorDetector(selector: selector).assess(current: current, previous: previous, watch: watch)
         case .keywordDisappears(let keyword):
             return assessKeyword(keyword, triggersWhenPresent: false, current: current, previous: previous)
         case .keywordAppears(let keyword):

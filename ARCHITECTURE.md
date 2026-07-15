@@ -151,10 +151,16 @@ Abruf ──▶ Extraktion („was ist der Inhalt?“) ──▶ Fingerprint ─
   Bewusste Grenze für den ersten Wurf: Zahlen gelten als Rauschen, ein reiner
   Stückzahl-Wechsel (3 → 5 verfügbar) löst also nicht aus — dafür ist die
   Keyword-Regel gedacht.
-- **Geplant (CSS-Selektor):** `.cssSelector` existiert bereits im Datenmodell,
-  verhält sich aber bis zur Umsetzung wie `.anyChange`. Für echtes
-  Selektor-Matching kommt dann SwiftSoup (pures Swift, läuft auf Linux) als
-  einzige Core-Dependency dazu.
+- **CSS-Selektor (umgesetzt):** `CSSSelectorDetector` parst die Seite mit
+  SwiftSoup, wählt die zum Selektor passenden Elemente und fingerprintet nur
+  deren Textinhalt. Bewusst **ohne** Rauschfilter — wer einen Selektor angibt,
+  will i. d. R. genau diesen Bereich inkl. Zahlen überwacht wissen. Da der
+  Fingerprint auch den leeren Extrakt abbildet, ist ein Element, das erscheint
+  oder verschwindet (z. B. ein „In den Warenkorb"-Button), selbst schon ein
+  Signal. Ein ungültiger Selektor wird als `failed` gemeldet, nicht als
+  Änderung. SwiftSoup ist die erste (und bislang einzige) externe
+  Core-Dependency — pures Swift, Linux-fähig, von der CI mitgebaut, sodass die
+  Portierbarkeit erhalten bleibt.
 
 Das Datenmodell ist dafür schon vorbereitet: `Watch.rule` ist ein Codable-Enum
 mit Associated Values — neue Regeln erweitern das Enum, alte JSON-Dateien
@@ -207,6 +213,6 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
 3. ✅ Manuelle Regeln: Keyword erscheint/verschwindet (auf sichtbarem Text)
 4. ✅ Automatische Erkennung: `SmartContentDetector` mit Rauschfilter +
    order-unabhängigen Block-Fingerprints (Standard für neue Watches)
-5. ⬜ CSS-Selektor-Regel (SwiftSoup)
+5. ✅ CSS-Selektor-Regel (SwiftSoup) — gescopetes Fingerprinting, ohne Rauschfilter
 6. ⬜ Feinschliff: Fehlerzustände im Menü-Icon, Snooze pro Watch,
    Diff-Anzeige „was hat sich geändert“

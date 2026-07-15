@@ -118,6 +118,7 @@ struct WatchEditor: View {
         case anyChange
         case keywordDisappears
         case keywordAppears
+        case cssSelector
     }
 
     private let watch: Watch
@@ -127,6 +128,7 @@ struct WatchEditor: View {
     @State private var interval: TimeInterval?
     @State private var ruleKind: RuleKind
     @State private var keyword: String
+    @State private var selector: String
 
     init(watch: Watch) {
         self.watch = watch
@@ -138,15 +140,23 @@ struct WatchEditor: View {
         case .smartContent:
             _ruleKind = State(initialValue: .smartContent)
             _keyword = State(initialValue: "")
-        case .anyChange, .cssSelector:
+            _selector = State(initialValue: "")
+        case .anyChange:
             _ruleKind = State(initialValue: .anyChange)
             _keyword = State(initialValue: "")
+            _selector = State(initialValue: "")
         case .keywordDisappears(let keyword):
             _ruleKind = State(initialValue: .keywordDisappears)
             _keyword = State(initialValue: keyword)
+            _selector = State(initialValue: "")
         case .keywordAppears(let keyword):
             _ruleKind = State(initialValue: .keywordAppears)
             _keyword = State(initialValue: keyword)
+            _selector = State(initialValue: "")
+        case .cssSelector(let selector):
+            _ruleKind = State(initialValue: .cssSelector)
+            _keyword = State(initialValue: "")
+            _selector = State(initialValue: selector)
         }
     }
 
@@ -170,6 +180,7 @@ struct WatchEditor: View {
                     Text("Jede Änderung").tag(RuleKind.anyChange)
                     Text("Keyword verschwindet").tag(RuleKind.keywordDisappears)
                     Text("Keyword erscheint").tag(RuleKind.keywordAppears)
+                    Text("CSS-Selektor").tag(RuleKind.cssSelector)
                 }
                 switch ruleKind {
                 case .smartContent:
@@ -189,6 +200,13 @@ struct WatchEditor: View {
                     Text(ruleKind == .keywordDisappears
                          ? "Benachrichtigt, sobald das Keyword nicht mehr im sichtbaren Text der Seite steht — z. B. wenn „ausverkauft“ verschwindet."
                          : "Benachrichtigt, sobald das Keyword im sichtbaren Text der Seite auftaucht — z. B. wenn „verfügbar“ erscheint.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .cssSelector:
+                    TextField("CSS-Selektor", text: $selector, prompt: Text("z. B. #stock oder .availability"))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.body, design: .monospaced))
+                    Text("Überwacht nur den Textinhalt der Elemente, die auf den Selektor passen. Für erfahrene Nutzer: den Selektor findest du über „Rechtsklick → Untersuchen“ im Browser. Zahlen werden hier bewusst nicht als Rauschen behandelt.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -233,6 +251,9 @@ struct WatchEditor: View {
         if needsKeyword, keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Bitte ein Keyword angeben."
         }
+        if ruleKind == .cssSelector, selector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Bitte einen CSS-Selektor angeben."
+        }
         return nil
     }
 
@@ -244,6 +265,7 @@ struct WatchEditor: View {
         updated.isEnabled = isEnabled
         updated.checkInterval = interval
         let trimmedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSelector = selector.trimmingCharacters(in: .whitespacesAndNewlines)
         switch ruleKind {
         case .smartContent:
             updated.rule = .smartContent
@@ -253,6 +275,8 @@ struct WatchEditor: View {
             updated.rule = .keywordDisappears(trimmedKeyword)
         case .keywordAppears:
             updated.rule = .keywordAppears(trimmedKeyword)
+        case .cssSelector:
+            updated.rule = .cssSelector(trimmedSelector)
         }
         controller.save(updated)
     }

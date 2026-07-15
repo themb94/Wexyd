@@ -48,11 +48,15 @@ Beim ersten Start:
     Wort nicht mehr im sichtbaren Text steht
   - *Keyword erscheint* — z. B. „verfügbar“: benachrichtigt, sobald das Wort
     auftaucht
-  Alle Text-Regeln arbeiten auf dem sichtbaren Text (Scripts, Styles,
-  Meta-Tags und Kommentare zählen nicht) und melden nur den Wechsel in die
-  abonnierte Richtung. Hinweis: Die Automatik wertet reine Zahlen als
-  Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die Keyword-Regel
-  nutzen.
+  - *CSS-Selektor* — überwacht gezielt den Textinhalt der Elemente, die auf
+    einen Selektor passen (z. B. `#stock`, `.availability`). Für Fälle, in
+    denen du genau weißt, welcher Bereich zählt; Zahlen werden hier nicht als
+    Rauschen behandelt.
+  Die Text-Regeln (Automatik, Keyword) arbeiten auf dem sichtbaren Text
+  (Scripts, Styles, Meta-Tags und Kommentare zählen nicht) und melden nur den
+  Wechsel in die abonnierte Richtung. Hinweis: Die Automatik wertet reine
+  Zahlen als Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die
+  Keyword- oder CSS-Selektor-Regel nutzen.
 - Bei einem Treffer kommt eine Notification; Klick darauf öffnet die Seite
   im Browser. „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
 
