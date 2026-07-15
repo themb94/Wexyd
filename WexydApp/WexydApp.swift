@@ -5,6 +5,8 @@ import SwiftUI
 /// WexydCore, hier wird nur macOS-Natives angebunden.
 @main
 struct WexydApp: App {
+    static let manageWindowID = "manage"
+
     @StateObject private var controller = AppController()
 
     var body: some Scene {
@@ -12,8 +14,16 @@ struct WexydApp: App {
             MenuContent()
                 .environmentObject(controller)
         } label: {
-            Image(systemName: "binoculars")
+            // Rot eingefärbt, sobald ein Watch im Fehlerzustand ist.
+            Image(systemName: controller.menuBarSymbolName)
+                .foregroundStyle(controller.hasErrors ? Color.red : Color.primary)
         }
         .menuBarExtraStyle(.menu)
+
+        Window("Wexyd", id: Self.manageWindowID) {
+            ManageView()
+                .environmentObject(controller)
+        }
+        .defaultSize(width: 700, height: 460)
     }
 }

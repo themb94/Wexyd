@@ -9,6 +9,10 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
     public var checkInterval: TimeInterval?
     public var isEnabled: Bool
     public var rule: DetectionRule
+    /// Bis zu diesem Zeitpunkt werden Benachrichtigungen für diesen Watch
+    /// unterdrückt (Snooze). `nil` = kein Snooze. Checks laufen weiter, es wird
+    /// nur nicht benachrichtigt — so bleibt der Vergleichsstand aktuell.
+    public var snoozedUntil: Date?
 
     public init(
         id: UUID = UUID(),
@@ -16,7 +20,8 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
         url: URL,
         checkInterval: TimeInterval? = nil,
         isEnabled: Bool = true,
-        rule: DetectionRule = .anyChange
+        rule: DetectionRule = .anyChange,
+        snoozedUntil: Date? = nil
     ) {
         self.id = id
         self.name = name
@@ -24,11 +29,18 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
         self.checkInterval = checkInterval
         self.isEnabled = isEnabled
         self.rule = rule
+        self.snoozedUntil = snoozedUntil
     }
 
     /// Das effektive Intervall für diesen Watch.
     public func effectiveInterval(default defaultInterval: TimeInterval) -> TimeInterval {
         checkInterval ?? defaultInterval
+    }
+
+    /// Ist der Watch zum angegebenen Zeitpunkt gesnoozed?
+    public func isSnoozed(at date: Date = Date()) -> Bool {
+        guard let snoozedUntil else { return false }
+        return snoozedUntil > date
     }
 }
 
@@ -40,7 +52,10 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
 /// (z. B. automatische Inhaltserkennung mit Rauschfilter) kommen hier dazu,
 /// ohne das Persistenzformat zu brechen.
 public enum DetectionRule: Codable, Hashable, Sendable {
-    /// Jede Änderung am extrahierten Inhalt zählt.
+    /// Automatische Erkennung: sichtbarer Text ohne Rauschen, Vergleich über
+    /// stabile Textblöcke. Der Standard für neue Watches.
+    case smartContent
+    /// Jede Änderung am rohen Inhalt zählt (streng, ohne Rauschfilter).
     case anyChange
     /// Triggert, wenn ein Keyword verschwindet (z. B. "ausverkauft").
     case keywordDisappears(String)

@@ -72,4 +72,50 @@ final class EngineTests: XCTestCase {
         let restoredStatus = await engine2.status(for: watch.id)
         XCTAssertEqual(restoredStatus?.lastSnapshot?.fingerprint, status?.lastSnapshot?.fingerprint)
     }
+
+    func testUpdateWatchWithNewRuleCreatesFreshBaselineWithoutAlarm() async throws {
+        let watch = Watch(name: "Test", url: URL(string: "https://example.com")!)
+        let config = EngineConfiguration(
+            storageDirectory: directory,
+            defaultInterval: 3600,
+            bootstrapWatches: [watch]
+        )
+        let engine = WexydEngine(
+            configuration: config,
+            fetcher: SequenceFetcher(bodies: ["<p>ausverkauft</p>"])
+        )
+        try await engine.start()
+        await engine.stop() // periodische Loops aus, wir prüfen manuell
+        await engine.checkAllNow() // Roh-Hash-Baseline anlegen
+
+        var updated = watch
+        updated.rule = .keywordDisappears("ausverkauft")
+        try await engine.updateWatch(updated)
+        await engine.stop()
+
+        let current = await engine.currentWatches()
+        XCTAssertEqual(current.first?.rule, .keywordDisappears("ausverkauft"))
+
+        // Nach dem Regelwechsel darf kein Check als "Änderung" gewertet werden —
+        // es wird eine frische Keyword-Baseline gezogen.
+        await engine.checkAllNow()
+        await engine.checkAllNow()
+        let status = await engine.status(for: watch.id)
+        XCTAssertNil(status?.lastChangeAt)
+        XCTAssertEqual(status?.lastSnapshot?.fingerprint, "keyword:present")
+    }
+
+    func testDefaultIntervalIsPersisted() async throws {
+        let config = EngineConfiguration(storageDirectory: directory, defaultInterval: 300)
+        let engine = WexydEngine(configuration: config, fetcher: SequenceFetcher(bodies: [""]))
+        try await engine.start()
+        try await engine.setDefaultInterval(120)
+        await engine.stop()
+
+        let engine2 = WexydEngine(configuration: config, fetcher: SequenceFetcher(bodies: [""]))
+        try await engine2.start()
+        await engine2.stop()
+        let restored = await engine2.currentDefaultInterval()
+        XCTAssertEqual(restored, 120)
+    }
 }

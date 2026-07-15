@@ -31,25 +31,49 @@ Beim ersten Start:
   läuft, zeigt das Login-Item dorthin. Für den Dauerbetrieb die gebaute App
   nach `/Programme` kopieren und einmal von dort starten.
 
-## Aktueller Stand (Grundgerüst)
+## Aktueller Stand
 
-- Fest angelegter Test-Watch auf `https://example.com/`, Prüfintervall 60 s,
-  Vergleich per Hash der rohen Antwort.
-- Ändert sich die Antwort, kommt eine Notification; Klick darauf öffnet die
-  Seite im Browser.
-- „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
+- **Verwaltungs-GUI:** Menü → „Watches verwalten …“ öffnet ein Fenster mit
+  Watch-Liste und Editor (Name, URL, Aktiv-Schalter, Intervall pro Watch)
+  sowie einem Allgemein-Tab (Standard-Intervall, Autostart,
+  Benachrichtigungs-Berechtigung inkl. Testbenachrichtigung).
+- **Regeln pro Watch:**
+  - *Automatisch (empfohlen)* — Wexyd erkennt selbst den relevanten
+    Textinhalt und ignoriert Rauschen (Datum, Uhrzeit, Zähler, Session-IDs).
+    Kein Selektor, kein Keyword nötig; meldet, wenn ein bedeutungstragender
+    Textblock hinzukommt oder wegfällt. Standard für neue Watches.
+  - *Jede Änderung* — Hash-Vergleich der rohen Antwort (streng; kann auf
+    dynamischen Seiten häufig auslösen)
+  - *Keyword verschwindet* — z. B. „ausverkauft“: benachrichtigt, sobald das
+    Wort nicht mehr im sichtbaren Text steht
+  - *Keyword erscheint* — z. B. „verfügbar“: benachrichtigt, sobald das Wort
+    auftaucht
+  - *CSS-Selektor* — überwacht gezielt den Textinhalt der Elemente, die auf
+    einen Selektor passen (z. B. `#stock`, `.availability`). Für Fälle, in
+    denen du genau weißt, welcher Bereich zählt; Zahlen werden hier nicht als
+    Rauschen behandelt.
+  Die Text-Regeln (Automatik, Keyword) arbeiten auf dem sichtbaren Text
+  (Scripts, Styles, Meta-Tags und Kommentare zählen nicht) und melden nur den
+  Wechsel in die abonnierte Richtung. Hinweis: Die Automatik wertet reine
+  Zahlen als Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die
+  Keyword- oder CSS-Selektor-Regel nutzen.
+- Bei einem Treffer kommt eine Notification (mit Auszug des neuen Inhalts);
+  Klick darauf öffnet die Seite im Browser. „Jetzt prüfen“ im Menü stößt einen
+  sofortigen Check an.
+- **Snooze pro Watch:** Benachrichtigungen lassen sich im Editor für 1/4/24 h
+  pausieren — die Checks laufen weiter, es wird nur nicht benachrichtigt.
+- **Fehlersichtbarkeit:** Schlägt ein Check fehl, färbt sich das Menüleisten-
+  Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
+- **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
+  Vorher/Nachher-Auszug des überwachten Inhalts.
 
-Noch ohne UI zum Verwalten von Watches — bis dahin kann die Watch-Liste direkt
-bearbeitet werden (App vorher beenden):
+Alle Daten liegen als JSON unter:
 
 ```
-~/Library/Application Support/Wexyd/watches.json   ← Watch-Konfiguration
-~/Library/Application Support/Wexyd/state.json     ← letzter bekannter Stand
+~/Library/Application Support/Wexyd/watches.json    ← Watch-Konfiguration
+~/Library/Application Support/Wexyd/state.json      ← letzter bekannter Stand
+~/Library/Application Support/Wexyd/settings.json   ← Standard-Intervall
 ```
-
-Zum schnellen Ausprobieren der Änderungserkennung die URL in `watches.json`
-auf eine Seite mit dynamischem Inhalt setzen — dann feuert der Roh-Hash-
-Vergleich bei jedem Check.
 
 ## Core-Tests (ohne Xcode, auch unter Linux)
 

@@ -122,22 +122,45 @@ Das Protokoll ist der Punkt, an dem die „smarte“ Erkennung später andockt:
 Abruf ──▶ Extraktion („was ist der Inhalt?“) ──▶ Fingerprint ──▶ Vergleich ──▶ CheckOutcome
 ```
 
-- **Heute (Schritt 1):** `RawHashDetector` — FNV-1a-Hash des rohen Bodys,
+- **Baseline:** `RawHashDetector` — FNV-1a-Hash des rohen Bodys,
   jede Abweichung gilt als Änderung. HTTP-Fehlerstatus (4xx/5xx) wird als
   `failed` gewertet, nicht als Änderung — sonst löst jeder Serverausfall
   (und jede Rückkehr danach) eine falsche Benachrichtigung aus; verglichen
   wird immer gegen den letzten *guten* Stand.
-- **Geplant (automatische Erkennung):** ein `VisibleTextDetector`, der
-  HTML zu sichtbarem Text reduziert (Scripts/Styles/Kommentare raus, Tags
-  strippen, Whitespace normalisieren), dann Rausch-Token filtert
-  (Datums-/Zeitmuster, reine Zahlen/Zähler, session-artige IDs) und den Text
-  in Blöcke segmentiert, die einzeln gefingerprintet werden. Änderung = neue/
-  verschwundene *stabile* Blöcke. Dafür wird vermutlich SwiftSoup (pures
-  Swift, läuft auf Linux) als einzige Core-Dependency dazukommen.
-- **Geplant (manuelle Kontrolle):** Detektoren für `DetectionRule.keywordDisappears`
-  / `.keywordAppears` (Substring-Suche im sichtbaren Text — deckt den
-  Kernfall „‚ausverkauft‘ ist weg“ robust ab) und `.cssSelector`
-  (Fingerprint nur über den selektierten Teilbaum).
+- **Manuelle Kontrolle (umgesetzt):** `RuleBasedDetector` wertet `Watch.rule`
+  aus. Für `.keywordDisappears`/`.keywordAppears` reduziert
+  `HTMLTextExtractor` das HTML auf sichtbaren Text (Scripts/Styles/Head/
+  Kommentare raus, Tags strippen, Entities dekodieren, Whitespace
+  normalisieren) und der Fingerprint kodiert nur die *Präsenz* des Keywords.
+  Alarm gibt es ausschließlich beim Wechsel in die abonnierte Richtung
+  („ausverkauft“ verschwindet bzw. „verfügbar“ erscheint) — der Rückweg
+  aktualisiert still die Baseline, damit der nächste Umschwung wieder
+  meldet. Nach einem Regel- oder URL-Wechsel setzt die Engine den Snapshot
+  zurück; zusätzlich behandelt der Detektor fremde Fingerprints defensiv
+  als neue Baseline statt als Änderung.
+- **Automatische Erkennung (umgesetzt):** `SmartContentDetector` — der
+  Standard für neue Watches. `HTMLTextExtractor.visibleBlocks` zerlegt die
+  Seite an Block-Level-Tags in sichtbare Textblöcke; `NoiseFilter` maskiert
+  je Block das Rauschen (ISO-Zeitstempel, Datum, Uhrzeit, Prozente, Zähler/
+  Zahlen, session-artige IDs) durch typisierte Platzhalter und verwirft
+  Blöcke, die danach nur noch aus Platzhaltern/Satzzeichen bestehen. Der
+  Fingerprint ist ein FNV über die **sortierte, deduplizierte Menge** der
+  Block-Hashes — dadurch ist der Vergleich unempfindlich gegen bloße
+  Umsortierung, und Alarm gibt es nur, wenn ein bedeutungstragender Block
+  hinzukommt oder wegfällt (genau der „ausverkauft → verfügbar"-Fall).
+  Bewusste Grenze für den ersten Wurf: Zahlen gelten als Rauschen, ein reiner
+  Stückzahl-Wechsel (3 → 5 verfügbar) löst also nicht aus — dafür ist die
+  Keyword-Regel gedacht.
+- **CSS-Selektor (umgesetzt):** `CSSSelectorDetector` parst die Seite mit
+  SwiftSoup, wählt die zum Selektor passenden Elemente und fingerprintet nur
+  deren Textinhalt. Bewusst **ohne** Rauschfilter — wer einen Selektor angibt,
+  will i. d. R. genau diesen Bereich inkl. Zahlen überwacht wissen. Da der
+  Fingerprint auch den leeren Extrakt abbildet, ist ein Element, das erscheint
+  oder verschwindet (z. B. ein „In den Warenkorb"-Button), selbst schon ein
+  Signal. Ein ungültiger Selektor wird als `failed` gemeldet, nicht als
+  Änderung. SwiftSoup ist die erste (und bislang einzige) externe
+  Core-Dependency — pures Swift, Linux-fähig, von der CI mitgebaut, sodass die
+  Portierbarkeit erhalten bleibt.
 
 Das Datenmodell ist dafür schon vorbereitet: `Watch.rule` ist ein Codable-Enum
 mit Associated Values — neue Regeln erweitern das Enum, alte JSON-Dateien
@@ -148,9 +171,15 @@ bleiben lesbar. `CheckOutcome`/`ChangeDescription` trennt heute schon
 `JSONDocumentStore<T>`: ein Codable-Wert pro Datei, verpackt in
 `{"schemaVersion": 1, "payload": …}`.
 
-- `watches.json` — die Watch-Konfiguration (das, was der User anlegt)
-- `state.json` — Laufzeitzustand pro Watch (letzter Fingerprint, Zeitstempel,
-  letzter Fehler)
+- `watches.json` — die Watch-Konfiguration (das, was der User anlegt, inkl.
+  optionalem Snooze-Ende)
+- `state.json` — Laufzeitzustand pro Watch (letzter Fingerprint + kurzer
+  Text-Auszug für die Diff-Anzeige, Zeitstempel, letzter Fehler)
+- `settings.json` — globale Laufzeit-Einstellungen (Standard-Intervall)
+
+Neue Felder sind dank Codable-Optionals abwärtskompatibel: Eine `watches.json`
+aus einer Version vor dem Snooze-Feld lädt weiterhin (Feld wird `nil`) — ein
+Test deckt genau das ab.
 
 Konfiguration und Zustand sind getrennt, weil sie unterschiedlich oft
 geschrieben werden und ein korrupter Zustand nie die Konfiguration gefährden
@@ -183,7 +212,13 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
 
 1. ✅ Grundgerüst: Menu-Bar-App, Autostart, fester Test-Watch, Roh-Hash-
    Vergleich, Notification bei Änderung, JSON-Persistenz
-2. ⬜ UI zum Anlegen/Bearbeiten/Löschen von Watches (Settings-Fenster)
-3. ⬜ `VisibleTextDetector`: sichtbarer Text + Rauschfilter (automatische Erkennung)
-4. ⬜ Manuelle Regeln aktivieren: Keyword erscheint/verschwindet, CSS-Selektor
-5. ⬜ Feinschliff: Intervall-UI, Fehlerzustände im Menü, Snooze pro Watch
+2. ✅ GUI: Verwaltungsfenster mit Watch-Liste/Editor (Name, URL, Intervall,
+   Regel) und Allgemein-Tab (Standard-Intervall, Autostart,
+   Benachrichtigungs-Status + Test)
+3. ✅ Manuelle Regeln: Keyword erscheint/verschwindet (auf sichtbarem Text)
+4. ✅ Automatische Erkennung: `SmartContentDetector` mit Rauschfilter +
+   order-unabhängigen Block-Fingerprints (Standard für neue Watches)
+5. ✅ CSS-Selektor-Regel (SwiftSoup) — gescopetes Fingerprinting, ohne Rauschfilter
+6. ✅ Feinschliff: Fehlerzustand im Menü-Icon (rot eingefärbt), Snooze pro Watch
+   (unterdrückt nur Benachrichtigungen, Checks laufen weiter), Diff-Auszug
+   „vorher/nachher“ in Notification und Editor

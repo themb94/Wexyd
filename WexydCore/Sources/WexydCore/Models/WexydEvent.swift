@@ -9,14 +9,19 @@ public enum CheckOutcome: Sendable, Equatable {
     case failed(String)
 }
 
-/// Beschreibung einer erkannten Änderung. Aktuell nur eine Zusammenfassung;
-/// später kommen hier strukturierte Diff-Infos dazu (z. B. welcher Textblock
-/// sich geändert hat, welches Keyword verschwunden ist).
+/// Beschreibung einer erkannten Änderung: eine Zusammenfassung plus optional
+/// ein Vorher/Nachher-Auszug für die „was hat sich geändert"-Anzeige.
 public struct ChangeDescription: Sendable, Equatable {
     public var summary: String
+    /// Auszug des vorherigen Stands (falls vorhanden).
+    public var previousExcerpt: String?
+    /// Auszug des aktuellen Stands (falls vorhanden).
+    public var currentExcerpt: String?
 
-    public init(summary: String) {
+    public init(summary: String, previousExcerpt: String? = nil, currentExcerpt: String? = nil) {
         self.summary = summary
+        self.previousExcerpt = previousExcerpt
+        self.currentExcerpt = currentExcerpt
     }
 }
 

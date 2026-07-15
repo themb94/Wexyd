@@ -36,16 +36,23 @@ public actor WexydEngine {
     private let detector: ChangeDetector
     private let watchStore: JSONDocumentStore<[Watch]>
     private let statusStore: JSONDocumentStore<[UUID: WatchStatus]>
+    private let settingsStore: JSONDocumentStore<PersistedSettings>
     private let eventContinuation: AsyncStream<WexydEvent>.Continuation
 
     private var watches: [Watch] = []
     private var statuses: [UUID: WatchStatus] = [:]
     private var checkLoops: [UUID: Task<Void, Never>] = [:]
+    private var defaultInterval: TimeInterval
+
+    /// Laufzeit-Einstellungen, getrennt von Watch-Konfiguration und State.
+    private struct PersistedSettings: Codable {
+        var defaultInterval: TimeInterval
+    }
 
     public init(
         configuration: EngineConfiguration,
         fetcher: Fetcher = URLSessionFetcher(),
-        detector: ChangeDetector = RawHashDetector()
+        detector: ChangeDetector = RuleBasedDetector()
     ) {
         self.configuration = configuration
         self.fetcher = fetcher
@@ -56,6 +63,10 @@ public actor WexydEngine {
         self.statusStore = JSONDocumentStore(
             fileURL: configuration.storageDirectory.appendingPathComponent("state.json")
         )
+        self.settingsStore = JSONDocumentStore(
+            fileURL: configuration.storageDirectory.appendingPathComponent("settings.json")
+        )
+        self.defaultInterval = configuration.defaultInterval
         let (stream, continuation) = AsyncStream<WexydEvent>.makeStream()
         self.events = stream
         self.eventContinuation = continuation
@@ -71,6 +82,9 @@ public actor WexydEngine {
     public func start() throws {
         watches = try watchStore.load() ?? []
         statuses = (try? statusStore.load()) ?? [:]
+        if let settings = try? settingsStore.load() {
+            defaultInterval = max(10, settings.defaultInterval)
+        }
 
         if watches.isEmpty, !configuration.bootstrapWatches.isEmpty {
             watches = configuration.bootstrapWatches
@@ -102,7 +116,31 @@ public actor WexydEngine {
         watches.append(watch)
         try watchStore.save(watches)
         eventContinuation.yield(.watchListChanged(watches))
-        scheduleLoop(for: watch)
+        if watch.isEnabled {
+            scheduleLoop(for: watch)
+        }
+    }
+
+    public func updateWatch(_ watch: Watch) throws {
+        guard let index = watches.firstIndex(where: { $0.id == watch.id }) else { return }
+        let previous = watches[index]
+        watches[index] = watch
+        try watchStore.save(watches)
+
+        // Bei neuer URL oder neuer Regel ist der alte Fingerprint bedeutungslos —
+        // zurücksetzen, damit der nächste Check eine frische Baseline zieht
+        // statt eine falsche "Änderung" zu melden.
+        if previous.url != watch.url || previous.rule != watch.rule {
+            statuses[watch.id] = WatchStatus()
+            try? statusStore.save(statuses)
+        }
+
+        eventContinuation.yield(.watchListChanged(watches))
+        checkLoops[watch.id]?.cancel()
+        checkLoops[watch.id] = nil
+        if watch.isEnabled {
+            scheduleLoop(for: watch)
+        }
     }
 
     public func removeWatch(id: UUID) throws {
@@ -113,6 +151,22 @@ public actor WexydEngine {
         try watchStore.save(watches)
         try statusStore.save(statuses)
         eventContinuation.yield(.watchListChanged(watches))
+    }
+
+    // MARK: - Einstellungen
+
+    public func currentDefaultInterval() -> TimeInterval {
+        defaultInterval
+    }
+
+    /// Setzt das globale Standardintervall (persistiert) und plant alle
+    /// laufenden Watch-Loops neu.
+    public func setDefaultInterval(_ interval: TimeInterval) throws {
+        let clamped = max(10, interval)
+        guard clamped != defaultInterval else { return }
+        defaultInterval = clamped
+        try settingsStore.save(PersistedSettings(defaultInterval: clamped))
+        rescheduleAll()
     }
 
     // MARK: - Checks
@@ -135,7 +189,7 @@ public actor WexydEngine {
     /// wiederholen. `Task.sleep` statt Timer, weil das ohne RunLoop auskommt
     /// und damit auf jeder Plattform identisch funktioniert.
     private func scheduleLoop(for watch: Watch) {
-        let interval = watch.effectiveInterval(default: configuration.defaultInterval)
+        let interval = watch.effectiveInterval(default: defaultInterval)
         checkLoops[watch.id]?.cancel()
         checkLoops[watch.id] = Task { [weak self, id = watch.id] in
             while !Task.isCancelled {

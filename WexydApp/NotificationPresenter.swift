@@ -18,10 +18,32 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
             .requestAuthorization(options: [.alert, .sound])
     }
 
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    func postTest() {
+        let content = UNMutableNotificationContent()
+        content.title = "Wexyd"
+        content.body = "Testbenachrichtigung — so sieht ein Treffer aus."
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "wexyd.test.\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
+    }
+
     func postChange(for watch: Watch, description: ChangeDescription) {
         let content = UNMutableNotificationContent()
         content.title = watch.name
         content.body = description.summary
+        // „Was hat sich geändert“ als Untertitel: der aktuelle Auszug ist am
+        // aussagekräftigsten (z. B. der neu erschienene Text).
+        if let current = description.currentExcerpt, !current.isEmpty {
+            content.subtitle = current
+        }
         content.sound = .default
         content.userInfo = [Self.urlUserInfoKey: watch.url.absoluteString]
 
