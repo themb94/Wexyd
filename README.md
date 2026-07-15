@@ -66,6 +66,9 @@ Beim ersten Start:
   Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
 - **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
   Vorher/Nachher-Auszug des überwachten Inhalts.
+- **Sprache:** Deutsch und Englisch, umschaltbar im Allgemein-Tab und sofort
+  wirksam. Standard ist „System (automatisch)“ — Wexyd folgt der macOS-Sprache
+  und fällt auf Englisch zurück, wenn die Systemsprache nicht unterstützt wird.
 
 Alle Daten liegen als JSON unter:
 

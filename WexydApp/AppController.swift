@@ -9,11 +9,11 @@ import WexydCore
 @MainActor
 final class AppController: ObservableObject {
     @Published private(set) var watches: [Watch] = []
-    @Published private(set) var statusLine = "Starte …"
+    @Published private(set) var statusLine = ""
     @Published private(set) var checkInfo: [UUID: String] = [:]
     @Published private(set) var lastChange: [UUID: ChangeDescription] = [:]
     @Published private(set) var erroredWatchIDs: Set<UUID> = []
-    @Published private(set) var notificationStatus = "Unbekannt"
+    @Published private(set) var notificationStatus = ""
 
     /// SF-Symbol fürs Menüleisten-Icon: signalisiert Fehlerzustände, ohne dass
     /// der User das Menü öffnen muss.
@@ -34,23 +34,29 @@ final class AppController: ObservableObject {
         }
     }
 
+    /// Gemeinsamer Localization-Manager; wird auch in die SwiftUI-Umgebung
+    /// injiziert, damit Views und Controller dieselbe Sprachwahl teilen.
+    let localization: LocalizationManager
+
     private let engine: WexydEngine
     private let notifications = NotificationPresenter()
     private var eventTask: Task<Void, Never>?
 
     init() {
+        let localization = LocalizationManager()
+        self.localization = localization
+
         let storageDirectory = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Wexyd", isDirectory: true)
 
         var configuration = EngineConfiguration(storageDirectory: storageDirectory)
         configuration.defaultInterval = 60
-        // Fest codierter Test-Watch für das Grundgerüst. Die Watch-Liste liegt
-        // danach in ~/Library/Application Support/Wexyd/watches.json und kann
-        // dort (bis es UI dafür gibt) angepasst werden.
+        // Fest codierter Test-Watch für den ersten Start. Danach liegt die
+        // Watch-Liste in ~/Library/Application Support/Wexyd/watches.json.
         configuration.bootstrapWatches = [
             Watch(
-                name: "Beispiel (example.com)",
+                name: localization.t(.watchExampleName),
                 url: URL(string: "https://example.com/")!,
                 rule: .smartContent
             )
@@ -58,17 +64,14 @@ final class AppController: ObservableObject {
 
         engine = WexydEngine(configuration: configuration)
         launchAtLogin = LoginItemManager.isEnabled
+        statusLine = localization.t(.statusStarting)
 
         LoginItemManager.enableOnFirstLaunch()
         subscribeToEngineEvents()
 
         Task {
             await notifications.requestAuthorization()
-            do {
-                try await engine.start()
-            } catch {
-                statusLine = "Fehler beim Laden: \(error.localizedDescription)"
-            }
+            try? await engine.start()
             defaultInterval = await engine.currentDefaultInterval()
             await restoreCheckInfo()
         }
@@ -85,7 +88,7 @@ final class AppController: ObservableObject {
     @discardableResult
     func createWatch() -> UUID {
         let watch = Watch(
-            name: "Neuer Watch",
+            name: localization.t(.watchNewName),
             url: URL(string: "https://example.com/")!,
             isEnabled: false,
             rule: .smartContent
@@ -126,12 +129,12 @@ final class AppController: ObservableObject {
 
     func refreshNotificationStatus() {
         Task {
-            notificationStatus = Self.describe(await notifications.authorizationStatus())
+            notificationStatus = describe(await notifications.authorizationStatus())
         }
     }
 
     func sendTestNotification() {
-        notifications.postTest()
+        notifications.postTest(title: "Wexyd", body: localization.t(.notifTestBody))
     }
 
     func openNotificationSettings() {
@@ -171,28 +174,33 @@ final class AppController: ObservableObject {
             let time = Date().formatted(date: .omitted, time: .shortened)
             switch outcome {
             case .initial:
-                statusLine = "Erster Abruf um \(time)"
-                checkInfo[watch.id] = "Baseline erfasst um \(time)"
+                statusLine = localization.t(.statusFirstFetch, time)
+                checkInfo[watch.id] = localization.t(.infoBaseline, time)
                 erroredWatchIDs.remove(watch.id)
             case .unchanged:
-                statusLine = "Zuletzt geprüft um \(time)"
-                checkInfo[watch.id] = "Unverändert, geprüft um \(time)"
+                statusLine = localization.t(.statusCheckedAt, time)
+                checkInfo[watch.id] = localization.t(.infoUnchanged, time)
                 erroredWatchIDs.remove(watch.id)
             case .changed(_, let description):
-                statusLine = "Änderung erkannt um \(time)"
-                checkInfo[watch.id] = "Änderung erkannt um \(time)"
+                statusLine = localization.t(.statusChangeAt, time)
                 lastChange[watch.id] = description
                 erroredWatchIDs.remove(watch.id)
                 // Snooze unterdrückt nur die Benachrichtigung; der Vergleichs-
                 // stand ist durch den Check bereits aktualisiert.
                 if watch.isSnoozed() {
-                    checkInfo[watch.id] = "Änderung um \(time) (Benachrichtigung pausiert)"
+                    checkInfo[watch.id] = localization.t(.infoChangedSnoozed, time)
                 } else {
-                    notifications.postChange(for: watch, description: description)
+                    checkInfo[watch.id] = localization.t(.infoChanged, time)
+                    notifications.postChange(
+                        title: watch.name,
+                        body: localization.summary(for: description.reason),
+                        subtitle: description.currentExcerpt,
+                        url: watch.url
+                    )
                 }
             case .failed(let message):
-                statusLine = "Fehler um \(time): \(message)"
-                checkInfo[watch.id] = "Fehler um \(time): \(message)"
+                statusLine = localization.t(.statusErrorAt, time, message)
+                checkInfo[watch.id] = localization.t(.infoError, time, message)
                 erroredWatchIDs.insert(watch.id)
             }
         }
@@ -203,39 +211,39 @@ final class AppController: ObservableObject {
     private func restoreCheckInfo() async {
         for watch in await engine.currentWatches() {
             guard let status = await engine.status(for: watch.id) else { continue }
-            checkInfo[watch.id] = Self.describe(status)
+            checkInfo[watch.id] = describe(status)
             if status.lastError != nil {
                 erroredWatchIDs.insert(watch.id)
             }
         }
     }
 
-    private static func describe(_ status: WatchStatus) -> String {
+    private func describe(_ status: WatchStatus) -> String {
         if let error = status.lastError {
-            return "Fehler: \(error)"
+            return localization.t(.infoErrorPrefix, error)
         }
         guard let checked = status.lastCheckedAt else {
-            return "Noch nicht geprüft"
+            return localization.t(.infoNeverChecked)
         }
         let time = checked.formatted(date: .abbreviated, time: .shortened)
         if let change = status.lastChangeAt {
-            return "Geprüft \(time) · letzte Änderung \(change.formatted(date: .abbreviated, time: .shortened))"
+            return localization.t(.infoCheckedChange, time, change.formatted(date: .abbreviated, time: .shortened))
         }
-        return "Zuletzt geprüft \(time)"
+        return localization.t(.infoChecked, time)
     }
 
-    private static func describe(_ status: UNAuthorizationStatus) -> String {
+    private func describe(_ status: UNAuthorizationStatus) -> String {
         switch status {
         case .authorized:
-            return "Erlaubt"
+            return localization.t(.authAuthorized)
         case .denied:
-            return "Abgelehnt — bitte in den Systemeinstellungen erlauben"
+            return localization.t(.authDenied)
         case .notDetermined:
-            return "Noch nicht angefragt"
+            return localization.t(.authNotDetermined)
         case .provisional, .ephemeral:
-            return "Eingeschränkt erlaubt"
+            return localization.t(.authProvisional)
         @unknown default:
-            return "Unbekannt"
+            return localization.t(.authUnknown)
         }
     }
 

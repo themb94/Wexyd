@@ -4,6 +4,7 @@ import WexydCore
 
 struct MenuContent: View {
     @EnvironmentObject private var controller: AppController
+    @EnvironmentObject private var loc: LocalizationManager
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -21,22 +22,22 @@ struct MenuContent: View {
 
         Divider()
 
-        Button("Jetzt prüfen") {
+        Button(loc.t(.menuCheckNow)) {
             controller.checkNow()
         }
         .keyboardShortcut("r")
 
-        Button("Watches verwalten …") {
+        Button(loc.t(.menuManage)) {
             openWindow(id: WexydApp.manageWindowID)
             NSApp.activate(ignoringOtherApps: true)
         }
         .keyboardShortcut(",")
 
-        Toggle("Beim Anmelden starten", isOn: $controller.launchAtLogin)
+        Toggle(loc.t(.menuLaunchAtLogin), isOn: $controller.launchAtLogin)
 
         Divider()
 
-        Button("Wexyd beenden") {
+        Button(loc.t(.menuQuit)) {
             controller.quit()
         }
         .keyboardShortcut("q")

@@ -13,6 +13,7 @@ struct WexydApp: App {
         MenuBarExtra {
             MenuContent()
                 .environmentObject(controller)
+                .environmentObject(controller.localization)
         } label: {
             // Rot eingefärbt, sobald ein Watch im Fehlerzustand ist.
             Image(systemName: controller.menuBarSymbolName)
@@ -23,6 +24,7 @@ struct WexydApp: App {
         Window("Wexyd", id: Self.manageWindowID) {
             ManageView()
                 .environmentObject(controller)
+                .environmentObject(controller.localization)
         }
         .defaultSize(width: 700, height: 460)
     }
