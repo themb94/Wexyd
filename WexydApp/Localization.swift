@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WexydCore
 
 /// Vom User wählbare Anzeigesprache.
 enum AppLanguage: String, CaseIterable, Identifiable {
