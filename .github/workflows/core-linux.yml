@@ -1,0 +1,24 @@
+# Wächter für die Cross-Platform-Trennung: WexydCore muss auf Linux
+# kompilieren und alle Tests bestehen. Rutscht eine AppKit/SwiftUI-Abhängigkeit
+# in den Core, wird dieser Job rot.
+name: Core (Linux)
+
+on:
+  push:
+    paths:
+      - "WexydCore/**"
+      - ".github/workflows/core-linux.yml"
+  pull_request:
+    paths:
+      - "WexydCore/**"
+      - ".github/workflows/core-linux.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Test WexydCore
+        run: swift test --package-path WexydCore
