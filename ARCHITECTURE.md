@@ -122,22 +122,31 @@ Das Protokoll ist der Punkt, an dem die „smarte“ Erkennung später andockt:
 Abruf ──▶ Extraktion („was ist der Inhalt?“) ──▶ Fingerprint ──▶ Vergleich ──▶ CheckOutcome
 ```
 
-- **Heute (Schritt 1):** `RawHashDetector` — FNV-1a-Hash des rohen Bodys,
+- **Baseline:** `RawHashDetector` — FNV-1a-Hash des rohen Bodys,
   jede Abweichung gilt als Änderung. HTTP-Fehlerstatus (4xx/5xx) wird als
   `failed` gewertet, nicht als Änderung — sonst löst jeder Serverausfall
   (und jede Rückkehr danach) eine falsche Benachrichtigung aus; verglichen
   wird immer gegen den letzten *guten* Stand.
-- **Geplant (automatische Erkennung):** ein `VisibleTextDetector`, der
-  HTML zu sichtbarem Text reduziert (Scripts/Styles/Kommentare raus, Tags
-  strippen, Whitespace normalisieren), dann Rausch-Token filtert
+- **Manuelle Kontrolle (umgesetzt):** `RuleBasedDetector` wertet `Watch.rule`
+  aus. Für `.keywordDisappears`/`.keywordAppears` reduziert
+  `HTMLTextExtractor` das HTML auf sichtbaren Text (Scripts/Styles/Head/
+  Kommentare raus, Tags strippen, Entities dekodieren, Whitespace
+  normalisieren) und der Fingerprint kodiert nur die *Präsenz* des Keywords.
+  Alarm gibt es ausschließlich beim Wechsel in die abonnierte Richtung
+  („ausverkauft“ verschwindet bzw. „verfügbar“ erscheint) — der Rückweg
+  aktualisiert still die Baseline, damit der nächste Umschwung wieder
+  meldet. Nach einem Regel- oder URL-Wechsel setzt die Engine den Snapshot
+  zurück; zusätzlich behandelt der Detektor fremde Fingerprints defensiv
+  als neue Baseline statt als Änderung.
+- **Geplant (automatische Erkennung):** ein `VisibleTextDetector`, der auf
+  demselben `HTMLTextExtractor` aufsetzt, zusätzlich Rausch-Token filtert
   (Datums-/Zeitmuster, reine Zahlen/Zähler, session-artige IDs) und den Text
   in Blöcke segmentiert, die einzeln gefingerprintet werden. Änderung = neue/
-  verschwundene *stabile* Blöcke. Dafür wird vermutlich SwiftSoup (pures
-  Swift, läuft auf Linux) als einzige Core-Dependency dazukommen.
-- **Geplant (manuelle Kontrolle):** Detektoren für `DetectionRule.keywordDisappears`
-  / `.keywordAppears` (Substring-Suche im sichtbaren Text — deckt den
-  Kernfall „‚ausverkauft‘ ist weg“ robust ab) und `.cssSelector`
-  (Fingerprint nur über den selektierten Teilbaum).
+  verschwundene *stabile* Blöcke.
+- **Geplant (CSS-Selektor):** `.cssSelector` existiert bereits im Datenmodell,
+  verhält sich aber bis zur Umsetzung wie `.anyChange`. Für echtes
+  Selektor-Matching kommt dann SwiftSoup (pures Swift, läuft auf Linux) als
+  einzige Core-Dependency dazu.
 
 Das Datenmodell ist dafür schon vorbereitet: `Watch.rule` ist ein Codable-Enum
 mit Associated Values — neue Regeln erweitern das Enum, alte JSON-Dateien
@@ -151,6 +160,7 @@ bleiben lesbar. `CheckOutcome`/`ChangeDescription` trennt heute schon
 - `watches.json` — die Watch-Konfiguration (das, was der User anlegt)
 - `state.json` — Laufzeitzustand pro Watch (letzter Fingerprint, Zeitstempel,
   letzter Fehler)
+- `settings.json` — globale Laufzeit-Einstellungen (Standard-Intervall)
 
 Konfiguration und Zustand sind getrennt, weil sie unterschiedlich oft
 geschrieben werden und ein korrupter Zustand nie die Konfiguration gefährden
@@ -183,7 +193,12 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
 
 1. ✅ Grundgerüst: Menu-Bar-App, Autostart, fester Test-Watch, Roh-Hash-
    Vergleich, Notification bei Änderung, JSON-Persistenz
-2. ⬜ UI zum Anlegen/Bearbeiten/Löschen von Watches (Settings-Fenster)
-3. ⬜ `VisibleTextDetector`: sichtbarer Text + Rauschfilter (automatische Erkennung)
-4. ⬜ Manuelle Regeln aktivieren: Keyword erscheint/verschwindet, CSS-Selektor
-5. ⬜ Feinschliff: Intervall-UI, Fehlerzustände im Menü, Snooze pro Watch
+2. ✅ GUI: Verwaltungsfenster mit Watch-Liste/Editor (Name, URL, Intervall,
+   Regel) und Allgemein-Tab (Standard-Intervall, Autostart,
+   Benachrichtigungs-Status + Test)
+3. ✅ Manuelle Regeln: Keyword erscheint/verschwindet (auf sichtbarem Text)
+4. ⬜ `VisibleTextDetector`: Rauschfilter + Block-Fingerprints
+   (automatische Erkennung)
+5. ⬜ CSS-Selektor-Regel (SwiftSoup)
+6. ⬜ Feinschliff: Fehlerzustände im Menü-Icon, Snooze pro Watch,
+   Diff-Anzeige „was hat sich geändert“

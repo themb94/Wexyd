@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import UserNotifications
 import WexydCore
 
 /// Verbindet die plattformunabhängige Engine mit der macOS-Welt:
@@ -9,8 +10,17 @@ import WexydCore
 final class AppController: ObservableObject {
     @Published private(set) var watches: [Watch] = []
     @Published private(set) var statusLine = "Starte …"
+    @Published private(set) var checkInfo: [UUID: String] = [:]
+    @Published private(set) var notificationStatus = "Unbekannt"
     @Published var launchAtLogin: Bool {
         didSet { applyLaunchAtLogin() }
+    }
+    @Published var defaultInterval: TimeInterval = 300 {
+        didSet {
+            guard oldValue != defaultInterval else { return }
+            let interval = defaultInterval
+            Task { try? await engine.setDefaultInterval(interval) }
+        }
     }
 
     private let engine: WexydEngine
@@ -47,11 +57,55 @@ final class AppController: ObservableObject {
             } catch {
                 statusLine = "Fehler beim Laden: \(error.localizedDescription)"
             }
+            defaultInterval = await engine.currentDefaultInterval()
+            await restoreCheckInfo()
         }
     }
 
     func checkNow() {
         Task { await engine.checkAllNow() }
+    }
+
+    // MARK: - Watch-Verwaltung (GUI)
+
+    /// Legt einen neuen Watch mit Platzhalterwerten an und gibt seine ID
+    /// zurück, damit die Liste ihn direkt auswählen kann.
+    @discardableResult
+    func createWatch() -> UUID {
+        let watch = Watch(
+            name: "Neuer Watch",
+            url: URL(string: "https://example.com/")!,
+            isEnabled: false
+        )
+        Task { try? await engine.addWatch(watch) }
+        return watch.id
+    }
+
+    func save(_ watch: Watch) {
+        Task { try? await engine.updateWatch(watch) }
+    }
+
+    func removeWatch(id: UUID) {
+        checkInfo[id] = nil
+        Task { try? await engine.removeWatch(id: id) }
+    }
+
+    // MARK: - Benachrichtigungen (GUI)
+
+    func refreshNotificationStatus() {
+        Task {
+            notificationStatus = Self.describe(await notifications.authorizationStatus())
+        }
+    }
+
+    func sendTestNotification() {
+        notifications.postTest()
+    }
+
+    func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func open(_ watch: Watch) {
@@ -86,14 +140,56 @@ final class AppController: ObservableObject {
             switch outcome {
             case .initial:
                 statusLine = "Erster Abruf um \(time)"
+                checkInfo[watch.id] = "Baseline erfasst um \(time)"
             case .unchanged:
                 statusLine = "Zuletzt geprüft um \(time)"
+                checkInfo[watch.id] = "Unverändert, geprüft um \(time)"
             case .changed(_, let description):
                 statusLine = "Änderung erkannt um \(time)"
+                checkInfo[watch.id] = "Änderung erkannt um \(time)"
                 notifications.postChange(for: watch, description: description)
             case .failed(let message):
                 statusLine = "Fehler um \(time): \(message)"
+                checkInfo[watch.id] = "Fehler um \(time): \(message)"
             }
+        }
+    }
+
+    /// Beim Start die persistierten Zustände in Anzeige-Texte übersetzen,
+    /// damit die GUI auch vor dem ersten frischen Check etwas zeigt.
+    private func restoreCheckInfo() async {
+        for watch in await engine.currentWatches() {
+            guard let status = await engine.status(for: watch.id) else { continue }
+            checkInfo[watch.id] = Self.describe(status)
+        }
+    }
+
+    private static func describe(_ status: WatchStatus) -> String {
+        if let error = status.lastError {
+            return "Fehler: \(error)"
+        }
+        guard let checked = status.lastCheckedAt else {
+            return "Noch nicht geprüft"
+        }
+        let time = checked.formatted(date: .abbreviated, time: .shortened)
+        if let change = status.lastChangeAt {
+            return "Geprüft \(time) · letzte Änderung \(change.formatted(date: .abbreviated, time: .shortened))"
+        }
+        return "Zuletzt geprüft \(time)"
+    }
+
+    private static func describe(_ status: UNAuthorizationStatus) -> String {
+        switch status {
+        case .authorized:
+            return "Erlaubt"
+        case .denied:
+            return "Abgelehnt — bitte in den Systemeinstellungen erlauben"
+        case .notDetermined:
+            return "Noch nicht angefragt"
+        case .provisional, .ephemeral:
+            return "Eingeschränkt erlaubt"
+        @unknown default:
+            return "Unbekannt"
         }
     }
 

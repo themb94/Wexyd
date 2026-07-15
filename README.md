@@ -31,25 +31,32 @@ Beim ersten Start:
   läuft, zeigt das Login-Item dorthin. Für den Dauerbetrieb die gebaute App
   nach `/Programme` kopieren und einmal von dort starten.
 
-## Aktueller Stand (Grundgerüst)
+## Aktueller Stand
 
-- Fest angelegter Test-Watch auf `https://example.com/`, Prüfintervall 60 s,
-  Vergleich per Hash der rohen Antwort.
-- Ändert sich die Antwort, kommt eine Notification; Klick darauf öffnet die
-  Seite im Browser.
-- „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
+- **Verwaltungs-GUI:** Menü → „Watches verwalten …“ öffnet ein Fenster mit
+  Watch-Liste und Editor (Name, URL, Aktiv-Schalter, Intervall pro Watch)
+  sowie einem Allgemein-Tab (Standard-Intervall, Autostart,
+  Benachrichtigungs-Berechtigung inkl. Testbenachrichtigung).
+- **Regeln pro Watch:**
+  - *Jede Änderung* — Hash-Vergleich der rohen Antwort (Baseline; kann auf
+    dynamischen Seiten häufig auslösen)
+  - *Keyword verschwindet* — z. B. „ausverkauft“: benachrichtigt, sobald das
+    Wort nicht mehr im sichtbaren Text steht
+  - *Keyword erscheint* — z. B. „verfügbar“: benachrichtigt, sobald das Wort
+    auftaucht
+  Keyword-Regeln arbeiten auf dem sichtbaren Text (Scripts, Styles,
+  Meta-Tags und Kommentare zählen nicht) und melden nur den Wechsel in die
+  abonnierte Richtung.
+- Bei einem Treffer kommt eine Notification; Klick darauf öffnet die Seite
+  im Browser. „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
 
-Noch ohne UI zum Verwalten von Watches — bis dahin kann die Watch-Liste direkt
-bearbeitet werden (App vorher beenden):
+Alle Daten liegen als JSON unter:
 
 ```
-~/Library/Application Support/Wexyd/watches.json   ← Watch-Konfiguration
-~/Library/Application Support/Wexyd/state.json     ← letzter bekannter Stand
+~/Library/Application Support/Wexyd/watches.json    ← Watch-Konfiguration
+~/Library/Application Support/Wexyd/state.json      ← letzter bekannter Stand
+~/Library/Application Support/Wexyd/settings.json   ← Standard-Intervall
 ```
-
-Zum schnellen Ausprobieren der Änderungserkennung die URL in `watches.json`
-auf eine Seite mit dynamischem Inhalt setzen — dann feuert der Roh-Hash-
-Vergleich bei jedem Check.
 
 ## Core-Tests (ohne Xcode, auch unter Linux)
 

@@ -5,6 +5,8 @@ import SwiftUI
 /// WexydCore, hier wird nur macOS-Natives angebunden.
 @main
 struct WexydApp: App {
+    static let manageWindowID = "manage"
+
     @StateObject private var controller = AppController()
 
     var body: some Scene {
@@ -15,5 +17,11 @@ struct WexydApp: App {
             Image(systemName: "binoculars")
         }
         .menuBarExtraStyle(.menu)
+
+        Window("Wexyd", id: Self.manageWindowID) {
+            ManageView()
+                .environmentObject(controller)
+        }
+        .defaultSize(width: 700, height: 460)
     }
 }

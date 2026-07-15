@@ -1,0 +1,296 @@
+import SwiftUI
+import WexydCore
+
+/// Auswahl an Prüfintervallen für die Picker (GUI-Vokabular, gehört daher
+/// in die Shell, nicht in den Core).
+enum Intervals {
+    static let choices: [TimeInterval] = [30, 60, 300, 900, 1800, 3600]
+
+    static func label(for interval: TimeInterval) -> String {
+        switch interval {
+        case 30: return "30 Sekunden"
+        case 60: return "1 Minute"
+        case 300: return "5 Minuten"
+        case 900: return "15 Minuten"
+        case 1800: return "30 Minuten"
+        case 3600: return "1 Stunde"
+        default: return "\(Int(interval)) Sekunden"
+        }
+    }
+}
+
+/// Das Verwaltungsfenster: Watches anlegen/bearbeiten/löschen plus
+/// allgemeine Einstellungen (Intervall, Autostart, Benachrichtigungen).
+struct ManageView: View {
+    var body: some View {
+        TabView {
+            WatchesTab()
+                .tabItem { Label("Watches", systemImage: "list.bullet") }
+            GeneralTab()
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }
+        }
+        .frame(minWidth: 660, minHeight: 440)
+    }
+}
+
+// MARK: - Watches-Tab
+
+struct WatchesTab: View {
+    @EnvironmentObject private var controller: AppController
+    @State private var selection: UUID?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                List(selection: $selection) {
+                    ForEach(controller.watches) { watch in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(watch.isEnabled ? Color.green : Color.secondary)
+                                    .frame(width: 8, height: 8)
+                                Text(watch.name)
+                                    .lineLimit(1)
+                            }
+                            Text(controller.checkInfo[watch.id] ?? "Noch nicht geprüft")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.vertical, 2)
+                        .tag(watch.id)
+                    }
+                }
+                Divider()
+                HStack(spacing: 8) {
+                    Button {
+                        selection = controller.createWatch()
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .help("Neuen Watch anlegen")
+
+                    Button {
+                        if let id = selection {
+                            controller.removeWatch(id: id)
+                            selection = nil
+                        }
+                    } label: {
+                        Image(systemName: "minus")
+                    }
+                    .disabled(selection == nil)
+                    .help("Ausgewählten Watch löschen")
+
+                    Spacer()
+                }
+                .buttonStyle(.borderless)
+                .padding(8)
+            }
+            .frame(width: 240)
+
+            Divider()
+
+            if let id = selection, let watch = controller.watches.first(where: { $0.id == id }) {
+                WatchEditor(watch: watch)
+                    .id(watch.id) // Editor-State pro Auswahl zurücksetzen
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "binoculars")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                    Text("Wähle links einen Watch aus\noder lege mit + einen neuen an.")
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+// MARK: - Watch-Editor
+
+struct WatchEditor: View {
+    @EnvironmentObject private var controller: AppController
+
+    private enum RuleKind: Hashable {
+        case anyChange
+        case keywordDisappears
+        case keywordAppears
+    }
+
+    private let watch: Watch
+    @State private var name: String
+    @State private var urlString: String
+    @State private var isEnabled: Bool
+    @State private var interval: TimeInterval?
+    @State private var ruleKind: RuleKind
+    @State private var keyword: String
+
+    init(watch: Watch) {
+        self.watch = watch
+        _name = State(initialValue: watch.name)
+        _urlString = State(initialValue: watch.url.absoluteString)
+        _isEnabled = State(initialValue: watch.isEnabled)
+        _interval = State(initialValue: watch.checkInterval)
+        switch watch.rule {
+        case .anyChange, .cssSelector:
+            _ruleKind = State(initialValue: .anyChange)
+            _keyword = State(initialValue: "")
+        case .keywordDisappears(let keyword):
+            _ruleKind = State(initialValue: .keywordDisappears)
+            _keyword = State(initialValue: keyword)
+        case .keywordAppears(let keyword):
+            _ruleKind = State(initialValue: .keywordAppears)
+            _keyword = State(initialValue: keyword)
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section("Seite") {
+                TextField("Name", text: $name)
+                TextField("URL", text: $urlString, prompt: Text("https://…"))
+                Toggle("Aktiv", isOn: $isEnabled)
+                Picker("Intervall", selection: $interval) {
+                    Text("Standard (aus „Allgemein“)").tag(TimeInterval?.none)
+                    ForEach(Intervals.choices, id: \.self) { value in
+                        Text(Intervals.label(for: value)).tag(TimeInterval?.some(value))
+                    }
+                }
+            }
+
+            Section("Worauf achten?") {
+                Picker("Regel", selection: $ruleKind) {
+                    Text("Jede Änderung").tag(RuleKind.anyChange)
+                    Text("Keyword verschwindet").tag(RuleKind.keywordDisappears)
+                    Text("Keyword erscheint").tag(RuleKind.keywordAppears)
+                }
+                if ruleKind != .anyChange {
+                    TextField(
+                        "Keyword",
+                        text: $keyword,
+                        prompt: Text(ruleKind == .keywordDisappears ? "z. B. ausverkauft" : "z. B. verfügbar")
+                    )
+                    Text(ruleKind == .keywordDisappears
+                         ? "Benachrichtigt, sobald das Keyword nicht mehr im sichtbaren Text der Seite steht — z. B. wenn „ausverkauft“ verschwindet."
+                         : "Benachrichtigt, sobald das Keyword im sichtbaren Text der Seite auftaucht — z. B. wenn „verfügbar“ erscheint.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Vergleicht die komplette Antwort — auf Seiten mit dynamischen Inhalten (Datum, Werbung) kann das häufig auslösen.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Status") {
+                LabeledContent("Letzter Check", value: controller.checkInfo[watch.id] ?? "Noch nicht geprüft")
+            }
+
+            Section {
+                HStack {
+                    if let message = validationMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    Spacer()
+                    Button("Sichern", action: save)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(validationMessage != nil)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var trimmedURL: String {
+        urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var validationMessage: String? {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Bitte einen Namen angeben."
+        }
+        guard let url = URL(string: trimmedURL),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              url.host != nil else {
+            return "Bitte eine vollständige http(s)-URL angeben."
+        }
+        if ruleKind != .anyChange, keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Bitte ein Keyword angeben."
+        }
+        return nil
+    }
+
+    private func save() {
+        guard validationMessage == nil, let url = URL(string: trimmedURL) else { return }
+        var updated = watch
+        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.url = url
+        updated.isEnabled = isEnabled
+        updated.checkInterval = interval
+        let trimmedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch ruleKind {
+        case .anyChange:
+            updated.rule = .anyChange
+        case .keywordDisappears:
+            updated.rule = .keywordDisappears(trimmedKeyword)
+        case .keywordAppears:
+            updated.rule = .keywordAppears(trimmedKeyword)
+        }
+        controller.save(updated)
+    }
+}
+
+// MARK: - Allgemein-Tab
+
+struct GeneralTab: View {
+    @EnvironmentObject private var controller: AppController
+
+    private var intervalChoices: [TimeInterval] {
+        var choices = Intervals.choices
+        if !choices.contains(controller.defaultInterval) {
+            choices.append(controller.defaultInterval)
+            choices.sort()
+        }
+        return choices
+    }
+
+    var body: some View {
+        Form {
+            Section("Prüfung") {
+                Picker("Standard-Intervall", selection: $controller.defaultInterval) {
+                    ForEach(intervalChoices, id: \.self) { value in
+                        Text(Intervals.label(for: value)).tag(value)
+                    }
+                }
+                Text("Gilt für alle Watches ohne eigenes Intervall.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Start") {
+                Toggle("Beim Anmelden starten", isOn: $controller.launchAtLogin)
+            }
+
+            Section("Benachrichtigungen") {
+                LabeledContent("Berechtigung", value: controller.notificationStatus)
+                HStack {
+                    Button("Testbenachrichtigung senden") {
+                        controller.sendTestNotification()
+                    }
+                    Button("Mitteilungs-Einstellungen öffnen …") {
+                        controller.openNotificationSettings()
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            controller.refreshNotificationStatus()
+        }
+    }
+}
