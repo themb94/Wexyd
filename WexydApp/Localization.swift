@@ -46,6 +46,8 @@ enum LocKey: Hashable {
     case infoErrorPrefix, infoChecked, infoCheckedChange, infoNeverChecked
     // Benachrichtigungs-Berechtigung
     case authAuthorized, authDenied, authNotDetermined, authProvisional, authUnknown
+    // Status-Badges
+    case badgeActive, badgePaused, badgeError, badgeInactive
     // Default-Namen
     case watchNewName, watchExampleName
     // Notifications
@@ -225,6 +227,11 @@ final class LocalizationManager: ObservableObject {
         .authProvisional: "Limited",
         .authUnknown: "Unknown",
 
+        .badgeActive: "Active",
+        .badgePaused: "Paused",
+        .badgeError: "Error",
+        .badgeInactive: "Inactive",
+
         .watchNewName: "New watch",
         .watchExampleName: "Example (example.com)",
 
@@ -334,6 +341,11 @@ final class LocalizationManager: ObservableObject {
         .authNotDetermined: "Noch nicht angefragt",
         .authProvisional: "Eingeschränkt erlaubt",
         .authUnknown: "Unbekannt",
+
+        .badgeActive: "Aktiv",
+        .badgePaused: "Pausiert",
+        .badgeError: "Fehler",
+        .badgeInactive: "Inaktiv",
 
         .watchNewName: "Neuer Watch",
         .watchExampleName: "Beispiel (example.com)",

@@ -7,6 +7,48 @@ enum Intervals {
     static let choices: [TimeInterval] = [30, 60, 300, 900, 1800, 3600]
 }
 
+/// Icon + Farbe je Regeltyp — gibt der Oberfläche auf einen Blick Kontext,
+/// welche Art von Überwachung ein Watch nutzt.
+struct RuleStyle {
+    let symbol: String
+    let tint: Color
+
+    init(_ rule: DetectionRule) {
+        switch rule {
+        case .smartContent:
+            symbol = "wand.and.stars"
+            tint = .purple
+        case .anyChange:
+            symbol = "arrow.triangle.2.circlepath"
+            tint = .gray
+        case .keywordAppears:
+            symbol = "text.badge.plus"
+            tint = .green
+        case .keywordDisappears:
+            symbol = "text.badge.minus"
+            tint = .orange
+        case .cssSelector:
+            symbol = "chevron.left.forwardslash.chevron.right"
+            tint = .blue
+        }
+    }
+}
+
+/// Das Regel-Icon in einem dezent getönten, abgerundeten Quadrat.
+struct RuleIcon: View {
+    let rule: DetectionRule
+    var size: CGFloat = 26
+
+    var body: some View {
+        let style = RuleStyle(rule)
+        Image(systemName: style.symbol)
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .foregroundStyle(style.tint)
+            .frame(width: size, height: size)
+            .background(style.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: size * 0.26))
+    }
+}
+
 /// Das Verwaltungsfenster: Watches anlegen/bearbeiten/löschen plus
 /// allgemeine Einstellungen (Sprache, Intervall, Autostart, Benachrichtigungen).
 struct ManageView: View {
@@ -35,31 +77,29 @@ struct WatchesTab: View {
             VStack(spacing: 0) {
                 List(selection: $selection) {
                     ForEach(controller.watches) { watch in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(watch.isEnabled ? Color.green : Color.secondary)
-                                    .frame(width: 8, height: 8)
+                        HStack(spacing: 10) {
+                            RuleIcon(rule: watch.rule)
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(watch.name)
                                     .lineLimit(1)
-                                Spacer(minLength: 0)
-                                if controller.erroredWatchIDs.contains(watch.id) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(.red)
-                                        .help(loc.t(.errorBadgeHelp))
-                                }
-                                if watch.isSnoozed() {
-                                    Image(systemName: "moon.zzz.fill")
-                                        .foregroundStyle(.secondary)
-                                        .help(loc.t(.snoozeBadgeHelp))
-                                }
+                                Text(controller.checkInfo[watch.id] ?? loc.t(.infoNeverChecked))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
-                            Text(controller.checkInfo[watch.id] ?? loc.t(.infoNeverChecked))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            if controller.erroredWatchIDs.contains(watch.id) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.red)
+                                    .help(loc.t(.errorBadgeHelp))
+                            } else if watch.isSnoozed() {
+                                Image(systemName: "moon.zzz.fill")
+                                    .foregroundStyle(.orange)
+                                    .help(loc.t(.snoozeBadgeHelp))
+                            }
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
+                        .opacity(watch.isEnabled ? 1 : 0.5)
                         .tag(watch.id)
                     }
                 }
@@ -96,15 +136,16 @@ struct WatchesTab: View {
                 WatchEditor(watch: watch)
                     .id(watch.id) // Editor-State pro Auswahl zurücksetzen
             } else {
-                VStack(spacing: 8) {
+                VStack(spacing: 12) {
                     Image(systemName: "binoculars")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 44))
+                        .foregroundStyle(.tertiary)
                     Text(loc.t(.watchesEmpty))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.background)
             }
         }
     }
@@ -164,6 +205,74 @@ struct WatchEditor: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            editorForm
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            RuleIcon(rule: liveWatch.rule, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name.isEmpty ? loc.t(.watchNewName) : name)
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                urlSubtitle
+            }
+            Spacer(minLength: 8)
+            statusBadge
+        }
+        .padding(16)
+        .background(RuleStyle(liveWatch.rule).tint.opacity(0.08))
+    }
+
+    @ViewBuilder
+    private var urlSubtitle: some View {
+        if let url = URL(string: trimmedURL), let host = url.host {
+            Link(destination: url) {
+                HStack(spacing: 3) {
+                    Image(systemName: "link").font(.caption2)
+                    Text(host).font(.callout)
+                }
+            }
+            .foregroundStyle(.secondary)
+        } else {
+            Text(trimmedURL.isEmpty ? " " : trimmedURL)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+
+    private var statusBadge: some View {
+        let info = badgeInfo
+        return HStack(spacing: 4) {
+            Image(systemName: info.symbol).font(.caption2)
+            Text(info.text).font(.caption).fontWeight(.medium)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .foregroundStyle(info.color)
+        .background(info.color.opacity(0.15), in: Capsule())
+    }
+
+    private var badgeInfo: (text: String, color: Color, symbol: String) {
+        if controller.erroredWatchIDs.contains(watch.id) {
+            return (loc.t(.badgeError), .red, "exclamationmark.triangle.fill")
+        }
+        if liveWatch.isSnoozed() {
+            return (loc.t(.badgePaused), .orange, "moon.zzz.fill")
+        }
+        if !liveWatch.isEnabled {
+            return (loc.t(.badgeInactive), .gray, "pause.circle.fill")
+        }
+        return (loc.t(.badgeActive), .green, "checkmark.circle.fill")
+    }
+
+    private var editorForm: some View {
         Form {
             Section(loc.t(.sectionPage)) {
                 TextField(loc.t(.fieldName), text: $name)

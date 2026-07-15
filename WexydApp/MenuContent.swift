@@ -16,20 +16,24 @@ struct MenuContent: View {
             Button {
                 controller.open(watch)
             } label: {
-                Text(watch.name)
+                Label(watch.name, systemImage: RuleStyle(watch.rule).symbol)
             }
         }
 
         Divider()
 
-        Button(loc.t(.menuCheckNow)) {
+        Button {
             controller.checkNow()
+        } label: {
+            Label(loc.t(.menuCheckNow), systemImage: "arrow.clockwise")
         }
         .keyboardShortcut("r")
 
-        Button(loc.t(.menuManage)) {
+        Button {
             openWindow(id: WexydApp.manageWindowID)
             NSApp.activate(ignoringOtherApps: true)
+        } label: {
+            Label(loc.t(.menuManage), systemImage: "slider.horizontal.3")
         }
         .keyboardShortcut(",")
 
@@ -37,8 +41,10 @@ struct MenuContent: View {
 
         Divider()
 
-        Button(loc.t(.menuQuit)) {
+        Button {
             controller.quit()
+        } label: {
+            Label(loc.t(.menuQuit), systemImage: "power")
         }
         .keyboardShortcut("q")
     }
