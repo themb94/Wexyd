@@ -15,7 +15,9 @@ final class NoiseFilterTests: XCTestCase {
     }
 
     func testMeaningfulContentDetection() {
-        XCTAssertFalse(NoiseFilter.hasMeaningfulContent(NoiseFilter.normalize("Noch 12 Sekunden – 15:04:22")))
+        // Reiner Rausch-Block (nur Uhrzeit, Zähler, Satzzeichen) → verworfen.
+        XCTAssertFalse(NoiseFilter.hasMeaningfulContent(NoiseFilter.normalize("15:04:22 · 3588")))
+        // Block mit echten Wörtern bleibt erhalten, auch wenn Zahlen drinstehen.
         XCTAssertTrue(NoiseFilter.hasMeaningfulContent(NoiseFilter.normalize("Jetzt verfügbar 12 Stück")))
     }
 
