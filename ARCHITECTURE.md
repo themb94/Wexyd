@@ -138,11 +138,19 @@ Abruf ──▶ Extraktion („was ist der Inhalt?“) ──▶ Fingerprint ─
   meldet. Nach einem Regel- oder URL-Wechsel setzt die Engine den Snapshot
   zurück; zusätzlich behandelt der Detektor fremde Fingerprints defensiv
   als neue Baseline statt als Änderung.
-- **Geplant (automatische Erkennung):** ein `VisibleTextDetector`, der auf
-  demselben `HTMLTextExtractor` aufsetzt, zusätzlich Rausch-Token filtert
-  (Datums-/Zeitmuster, reine Zahlen/Zähler, session-artige IDs) und den Text
-  in Blöcke segmentiert, die einzeln gefingerprintet werden. Änderung = neue/
-  verschwundene *stabile* Blöcke.
+- **Automatische Erkennung (umgesetzt):** `SmartContentDetector` — der
+  Standard für neue Watches. `HTMLTextExtractor.visibleBlocks` zerlegt die
+  Seite an Block-Level-Tags in sichtbare Textblöcke; `NoiseFilter` maskiert
+  je Block das Rauschen (ISO-Zeitstempel, Datum, Uhrzeit, Prozente, Zähler/
+  Zahlen, session-artige IDs) durch typisierte Platzhalter und verwirft
+  Blöcke, die danach nur noch aus Platzhaltern/Satzzeichen bestehen. Der
+  Fingerprint ist ein FNV über die **sortierte, deduplizierte Menge** der
+  Block-Hashes — dadurch ist der Vergleich unempfindlich gegen bloße
+  Umsortierung, und Alarm gibt es nur, wenn ein bedeutungstragender Block
+  hinzukommt oder wegfällt (genau der „ausverkauft → verfügbar"-Fall).
+  Bewusste Grenze für den ersten Wurf: Zahlen gelten als Rauschen, ein reiner
+  Stückzahl-Wechsel (3 → 5 verfügbar) löst also nicht aus — dafür ist die
+  Keyword-Regel gedacht.
 - **Geplant (CSS-Selektor):** `.cssSelector` existiert bereits im Datenmodell,
   verhält sich aber bis zur Umsetzung wie `.anyChange`. Für echtes
   Selektor-Matching kommt dann SwiftSoup (pures Swift, läuft auf Linux) als
@@ -197,8 +205,8 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
    Regel) und Allgemein-Tab (Standard-Intervall, Autostart,
    Benachrichtigungs-Status + Test)
 3. ✅ Manuelle Regeln: Keyword erscheint/verschwindet (auf sichtbarem Text)
-4. ⬜ `VisibleTextDetector`: Rauschfilter + Block-Fingerprints
-   (automatische Erkennung)
+4. ✅ Automatische Erkennung: `SmartContentDetector` mit Rauschfilter +
+   order-unabhängigen Block-Fingerprints (Standard für neue Watches)
 5. ⬜ CSS-Selektor-Regel (SwiftSoup)
 6. ⬜ Feinschliff: Fehlerzustände im Menü-Icon, Snooze pro Watch,
    Diff-Anzeige „was hat sich geändert“

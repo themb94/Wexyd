@@ -36,6 +36,44 @@ public enum HTMLTextExtractor {
         visibleText(from: html).range(of: keyword, options: [.caseInsensitive]) != nil
     }
 
+    /// Block-Level-Tags, an deren Grenzen der sichtbare Text in getrennte
+    /// Blöcke zerfällt (im Gegensatz zu Inline-Tags wie `<b>`/`<span>`).
+    private static let blockTagPattern =
+        #"(?i)</?(p|div|section|article|header|footer|main|aside|nav|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td|h[1-6]|br|hr|blockquote|pre|figure|figcaption|form|fieldset|address)\b[^>]*>"#
+
+    /// Zerlegt HTML in sichtbare Textblöcke. Grundlage für die automatische
+    /// Erkennung: An Block-Level-Tags wird ein Umbruch eingefügt, danach wie
+    /// bei `visibleText` bereinigt und in Zeilen aufgeteilt. Leere Blöcke
+    /// werden verworfen.
+    public static func visibleBlocks(from html: String) -> [String] {
+        var text = html
+        let invisibleBlocks = [
+            "(?is)<!--.*?-->",
+            "(?is)<script\\b[^>]*>.*?</script>",
+            "(?is)<style\\b[^>]*>.*?</style>",
+            "(?is)<noscript\\b[^>]*>.*?</noscript>",
+            "(?is)<template\\b[^>]*>.*?</template>",
+            "(?is)<head\\b[^>]*>.*?</head>",
+        ]
+        for pattern in invisibleBlocks {
+            text = text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        // Block-Level-Tags in Umbrüche verwandeln, damit Blockgrenzen erhalten
+        // bleiben; alle übrigen (Inline-)Tags dann durch Leerzeichen ersetzen.
+        text = text.replacingOccurrences(of: blockTagPattern, with: "\n", options: .regularExpression)
+        text = text.replacingOccurrences(of: "(?s)<[^>]+>", with: " ", options: .regularExpression)
+        text = decodeEntities(text)
+
+        return text
+            .split(separator: "\n")
+            .map { line in
+                line
+                    .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter { !$0.isEmpty }
+    }
+
     // MARK: - Entities
 
     private static let namedEntities: [String: String] = [

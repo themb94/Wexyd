@@ -40,7 +40,10 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
 /// (z. B. automatische Inhaltserkennung mit Rauschfilter) kommen hier dazu,
 /// ohne das Persistenzformat zu brechen.
 public enum DetectionRule: Codable, Hashable, Sendable {
-    /// Jede Änderung am extrahierten Inhalt zählt.
+    /// Automatische Erkennung: sichtbarer Text ohne Rauschen, Vergleich über
+    /// stabile Textblöcke. Der Standard für neue Watches.
+    case smartContent
+    /// Jede Änderung am rohen Inhalt zählt (streng, ohne Rauschfilter).
     case anyChange
     /// Triggert, wenn ein Keyword verschwindet (z. B. "ausverkauft").
     case keywordDisappears(String)

@@ -38,15 +38,21 @@ Beim ersten Start:
   sowie einem Allgemein-Tab (Standard-Intervall, Autostart,
   Benachrichtigungs-Berechtigung inkl. Testbenachrichtigung).
 - **Regeln pro Watch:**
-  - *Jede Änderung* — Hash-Vergleich der rohen Antwort (Baseline; kann auf
+  - *Automatisch (empfohlen)* — Wexyd erkennt selbst den relevanten
+    Textinhalt und ignoriert Rauschen (Datum, Uhrzeit, Zähler, Session-IDs).
+    Kein Selektor, kein Keyword nötig; meldet, wenn ein bedeutungstragender
+    Textblock hinzukommt oder wegfällt. Standard für neue Watches.
+  - *Jede Änderung* — Hash-Vergleich der rohen Antwort (streng; kann auf
     dynamischen Seiten häufig auslösen)
   - *Keyword verschwindet* — z. B. „ausverkauft“: benachrichtigt, sobald das
     Wort nicht mehr im sichtbaren Text steht
   - *Keyword erscheint* — z. B. „verfügbar“: benachrichtigt, sobald das Wort
     auftaucht
-  Keyword-Regeln arbeiten auf dem sichtbaren Text (Scripts, Styles,
+  Alle Text-Regeln arbeiten auf dem sichtbaren Text (Scripts, Styles,
   Meta-Tags und Kommentare zählen nicht) und melden nur den Wechsel in die
-  abonnierte Richtung.
+  abonnierte Richtung. Hinweis: Die Automatik wertet reine Zahlen als
+  Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die Keyword-Regel
+  nutzen.
 - Bei einem Treffer kommt eine Notification; Klick darauf öffnet die Seite
   im Browser. „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
 

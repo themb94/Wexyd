@@ -114,6 +114,7 @@ struct WatchEditor: View {
     @EnvironmentObject private var controller: AppController
 
     private enum RuleKind: Hashable {
+        case smartContent
         case anyChange
         case keywordDisappears
         case keywordAppears
@@ -134,6 +135,9 @@ struct WatchEditor: View {
         _isEnabled = State(initialValue: watch.isEnabled)
         _interval = State(initialValue: watch.checkInterval)
         switch watch.rule {
+        case .smartContent:
+            _ruleKind = State(initialValue: .smartContent)
+            _keyword = State(initialValue: "")
         case .anyChange, .cssSelector:
             _ruleKind = State(initialValue: .anyChange)
             _keyword = State(initialValue: "")
@@ -162,11 +166,21 @@ struct WatchEditor: View {
 
             Section("Worauf achten?") {
                 Picker("Regel", selection: $ruleKind) {
+                    Text("Automatisch (empfohlen)").tag(RuleKind.smartContent)
                     Text("Jede Änderung").tag(RuleKind.anyChange)
                     Text("Keyword verschwindet").tag(RuleKind.keywordDisappears)
                     Text("Keyword erscheint").tag(RuleKind.keywordAppears)
                 }
-                if ruleKind != .anyChange {
+                switch ruleKind {
+                case .smartContent:
+                    Text("Wexyd erkennt selbst den relevanten Textinhalt und ignoriert Rauschen wie Datum, Uhrzeit, Zähler und Session-IDs. Ideal, wenn du keinen bestimmten Begriff angeben willst.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .anyChange:
+                    Text("Vergleicht die komplette Antwort — auf Seiten mit dynamischen Inhalten (Datum, Werbung) kann das häufig auslösen.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .keywordDisappears, .keywordAppears:
                     TextField(
                         "Keyword",
                         text: $keyword,
@@ -175,10 +189,6 @@ struct WatchEditor: View {
                     Text(ruleKind == .keywordDisappears
                          ? "Benachrichtigt, sobald das Keyword nicht mehr im sichtbaren Text der Seite steht — z. B. wenn „ausverkauft“ verschwindet."
                          : "Benachrichtigt, sobald das Keyword im sichtbaren Text der Seite auftaucht — z. B. wenn „verfügbar“ erscheint.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Vergleicht die komplette Antwort — auf Seiten mit dynamischen Inhalten (Datum, Werbung) kann das häufig auslösen.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -219,7 +229,8 @@ struct WatchEditor: View {
               url.host != nil else {
             return "Bitte eine vollständige http(s)-URL angeben."
         }
-        if ruleKind != .anyChange, keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        let needsKeyword = ruleKind == .keywordDisappears || ruleKind == .keywordAppears
+        if needsKeyword, keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Bitte ein Keyword angeben."
         }
         return nil
@@ -234,6 +245,8 @@ struct WatchEditor: View {
         updated.checkInterval = interval
         let trimmedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         switch ruleKind {
+        case .smartContent:
+            updated.rule = .smartContent
         case .anyChange:
             updated.rule = .anyChange
         case .keywordDisappears:

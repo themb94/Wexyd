@@ -7,14 +7,19 @@ import Foundation
 /// - `.cssSelector` → noch nicht implementiert, verhält sich bis dahin
 ///   wie `.anyChange`.
 public struct RuleBasedDetector: ChangeDetector {
-    private let fallback = RawHashDetector()
+    private let rawFallback = RawHashDetector()
+    private let smart = SmartContentDetector()
 
     public init() {}
 
     public func assess(current: FetchedContent, previous: WatchSnapshot?, watch: Watch) -> CheckOutcome {
         switch watch.rule {
+        case .smartContent:
+            return smart.assess(current: current, previous: previous, watch: watch)
         case .anyChange, .cssSelector:
-            return fallback.assess(current: current, previous: previous, watch: watch)
+            // .cssSelector ist noch nicht umgesetzt und verhält sich bis dahin
+            // wie .anyChange (siehe ARCHITECTURE.md, Roadmap).
+            return rawFallback.assess(current: current, previous: previous, watch: watch)
         case .keywordDisappears(let keyword):
             return assessKeyword(keyword, triggersWhenPresent: false, current: current, previous: previous)
         case .keywordAppears(let keyword):

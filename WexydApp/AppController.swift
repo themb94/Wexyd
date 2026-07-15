@@ -40,7 +40,8 @@ final class AppController: ObservableObject {
         configuration.bootstrapWatches = [
             Watch(
                 name: "Beispiel (example.com)",
-                url: URL(string: "https://example.com/")!
+                url: URL(string: "https://example.com/")!,
+                rule: .smartContent
             )
         ]
 
@@ -75,7 +76,8 @@ final class AppController: ObservableObject {
         let watch = Watch(
             name: "Neuer Watch",
             url: URL(string: "https://example.com/")!,
-            isEnabled: false
+            isEnabled: false,
+            rule: .smartContent
         )
         Task { try? await engine.addWatch(watch) }
         return watch.id
