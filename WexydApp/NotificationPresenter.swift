@@ -39,6 +39,11 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = watch.name
         content.body = description.summary
+        // „Was hat sich geändert“ als Untertitel: der aktuelle Auszug ist am
+        // aussagekräftigsten (z. B. der neu erschienene Text).
+        if let current = description.currentExcerpt, !current.isEmpty {
+            content.subtitle = current
+        }
         content.sound = .default
         content.userInfo = [Self.urlUserInfoKey: watch.url.absoluteString]
 

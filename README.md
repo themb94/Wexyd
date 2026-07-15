@@ -57,8 +57,15 @@ Beim ersten Start:
   Wechsel in die abonnierte Richtung. Hinweis: Die Automatik wertet reine
   Zahlen als Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die
   Keyword- oder CSS-Selektor-Regel nutzen.
-- Bei einem Treffer kommt eine Notification; Klick darauf öffnet die Seite
-  im Browser. „Jetzt prüfen“ im Menü stößt einen sofortigen Check an.
+- Bei einem Treffer kommt eine Notification (mit Auszug des neuen Inhalts);
+  Klick darauf öffnet die Seite im Browser. „Jetzt prüfen“ im Menü stößt einen
+  sofortigen Check an.
+- **Snooze pro Watch:** Benachrichtigungen lassen sich im Editor für 1/4/24 h
+  pausieren — die Checks laufen weiter, es wird nur nicht benachrichtigt.
+- **Fehlersichtbarkeit:** Schlägt ein Check fehl, färbt sich das Menüleisten-
+  Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
+- **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
+  Vorher/Nachher-Auszug des überwachten Inhalts.
 
 Alle Daten liegen als JSON unter:
 

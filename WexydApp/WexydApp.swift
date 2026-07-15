@@ -14,7 +14,9 @@ struct WexydApp: App {
             MenuContent()
                 .environmentObject(controller)
         } label: {
-            Image(systemName: "binoculars")
+            // Rot eingefärbt, sobald ein Watch im Fehlerzustand ist.
+            Image(systemName: controller.menuBarSymbolName)
+                .foregroundStyle(controller.hasErrors ? Color.red : Color.primary)
         }
         .menuBarExtraStyle(.menu)
 

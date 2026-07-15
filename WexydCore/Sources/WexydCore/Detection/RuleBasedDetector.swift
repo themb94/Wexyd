@@ -44,7 +44,8 @@ public struct RuleBasedDetector: ChangeDetector {
         let snapshot = WatchSnapshot(
             fingerprint: isPresent ? Self.presentFingerprint : Self.absentFingerprint,
             fetchedAt: current.fetchedAt,
-            httpStatus: current.statusCode
+            httpStatus: current.statusCode,
+            excerpt: isPresent ? "Keyword „\(keyword)“ vorhanden" : "Keyword „\(keyword)“ nicht vorhanden"
         )
 
         // Kein Vorzustand — oder ein Fingerprint aus einer anderen Regel
@@ -63,7 +64,11 @@ public struct RuleBasedDetector: ChangeDetector {
             let summary = triggersWhenPresent
                 ? "„\(keyword)“ ist auf der Seite aufgetaucht."
                 : "„\(keyword)“ ist von der Seite verschwunden."
-            return .changed(snapshot, ChangeDescription(summary: summary))
+            return .changed(snapshot, ChangeDescription(
+                summary: summary,
+                previousExcerpt: previous.excerpt,
+                currentExcerpt: snapshot.excerpt
+            ))
         }
         return .unchanged(snapshot)
     }

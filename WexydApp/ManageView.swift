@@ -51,6 +51,17 @@ struct WatchesTab: View {
                                     .frame(width: 8, height: 8)
                                 Text(watch.name)
                                     .lineLimit(1)
+                                Spacer(minLength: 0)
+                                if controller.erroredWatchIDs.contains(watch.id) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(.red)
+                                        .help("Letzter Check fehlgeschlagen")
+                                }
+                                if watch.isSnoozed() {
+                                    Image(systemName: "moon.zzz.fill")
+                                        .foregroundStyle(.secondary)
+                                        .help("Benachrichtigungen pausiert")
+                                }
                             }
                             Text(controller.checkInfo[watch.id] ?? "Noch nicht geprüft")
                                 .font(.caption)
@@ -214,6 +225,29 @@ struct WatchEditor: View {
 
             Section("Status") {
                 LabeledContent("Letzter Check", value: controller.checkInfo[watch.id] ?? "Noch nicht geprüft")
+                if let change = controller.lastChange[watch.id] {
+                    if let previous = change.previousExcerpt, !previous.isEmpty {
+                        excerptRow(label: "Vorher", text: previous)
+                    }
+                    if let current = change.currentExcerpt, !current.isEmpty {
+                        excerptRow(label: "Nachher", text: current)
+                    }
+                }
+            }
+
+            Section("Benachrichtigungen") {
+                if let until = liveWatch.snoozedUntil, until > Date() {
+                    LabeledContent("Pausiert bis", value: until.formatted(date: .abbreviated, time: .shortened))
+                    Button("Pause aufheben") {
+                        controller.endSnooze(liveWatch)
+                    }
+                } else {
+                    Menu("Benachrichtigungen pausieren …") {
+                        Button("1 Stunde") { controller.snooze(liveWatch, for: 3600) }
+                        Button("4 Stunden") { controller.snooze(liveWatch, for: 4 * 3600) }
+                        Button("24 Stunden") { controller.snooze(liveWatch, for: 24 * 3600) }
+                    }
+                }
             }
 
             Section {
@@ -231,6 +265,26 @@ struct WatchEditor: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Der aktuelle Stand des Watches aus dem Controller — nötig, weil Snooze
+    /// extern gesetzt wird und der beim Init eingefrorene `watch` das nicht
+    /// mitbekäme.
+    private var liveWatch: Watch {
+        controller.watches.first(where: { $0.id == watch.id }) ?? watch
+    }
+
+    @ViewBuilder
+    private func excerptRow(label: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(text)
+                .font(.callout)
+                .lineLimit(4)
+                .textSelection(.enabled)
+        }
     }
 
     private var trimmedURL: String {
@@ -259,7 +313,9 @@ struct WatchEditor: View {
 
     private func save() {
         guard validationMessage == nil, let url = URL(string: trimmedURL) else { return }
-        var updated = watch
+        // Vom Live-Stand ausgehen, damit extern gesetzte Felder (z. B. Snooze)
+        // beim Sichern der bearbeiteten Felder erhalten bleiben.
+        var updated = liveWatch
         updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.url = url
         updated.isEnabled = isEnabled

@@ -9,6 +9,10 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
     public var checkInterval: TimeInterval?
     public var isEnabled: Bool
     public var rule: DetectionRule
+    /// Bis zu diesem Zeitpunkt werden Benachrichtigungen für diesen Watch
+    /// unterdrückt (Snooze). `nil` = kein Snooze. Checks laufen weiter, es wird
+    /// nur nicht benachrichtigt — so bleibt der Vergleichsstand aktuell.
+    public var snoozedUntil: Date?
 
     public init(
         id: UUID = UUID(),
@@ -16,7 +20,8 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
         url: URL,
         checkInterval: TimeInterval? = nil,
         isEnabled: Bool = true,
-        rule: DetectionRule = .anyChange
+        rule: DetectionRule = .anyChange,
+        snoozedUntil: Date? = nil
     ) {
         self.id = id
         self.name = name
@@ -24,11 +29,18 @@ public struct Watch: Codable, Identifiable, Hashable, Sendable {
         self.checkInterval = checkInterval
         self.isEnabled = isEnabled
         self.rule = rule
+        self.snoozedUntil = snoozedUntil
     }
 
     /// Das effektive Intervall für diesen Watch.
     public func effectiveInterval(default defaultInterval: TimeInterval) -> TimeInterval {
         checkInterval ?? defaultInterval
+    }
+
+    /// Ist der Watch zum angegebenen Zeitpunkt gesnoozed?
+    public func isSnoozed(at date: Date = Date()) -> Bool {
+        guard let snoozedUntil else { return false }
+        return snoozedUntil > date
     }
 }
 

@@ -171,10 +171,15 @@ bleiben lesbar. `CheckOutcome`/`ChangeDescription` trennt heute schon
 `JSONDocumentStore<T>`: ein Codable-Wert pro Datei, verpackt in
 `{"schemaVersion": 1, "payload": …}`.
 
-- `watches.json` — die Watch-Konfiguration (das, was der User anlegt)
-- `state.json` — Laufzeitzustand pro Watch (letzter Fingerprint, Zeitstempel,
-  letzter Fehler)
+- `watches.json` — die Watch-Konfiguration (das, was der User anlegt, inkl.
+  optionalem Snooze-Ende)
+- `state.json` — Laufzeitzustand pro Watch (letzter Fingerprint + kurzer
+  Text-Auszug für die Diff-Anzeige, Zeitstempel, letzter Fehler)
 - `settings.json` — globale Laufzeit-Einstellungen (Standard-Intervall)
+
+Neue Felder sind dank Codable-Optionals abwärtskompatibel: Eine `watches.json`
+aus einer Version vor dem Snooze-Feld lädt weiterhin (Feld wird `nil`) — ein
+Test deckt genau das ab.
 
 Konfiguration und Zustand sind getrennt, weil sie unterschiedlich oft
 geschrieben werden und ein korrupter Zustand nie die Konfiguration gefährden
@@ -214,5 +219,6 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
 4. ✅ Automatische Erkennung: `SmartContentDetector` mit Rauschfilter +
    order-unabhängigen Block-Fingerprints (Standard für neue Watches)
 5. ✅ CSS-Selektor-Regel (SwiftSoup) — gescopetes Fingerprinting, ohne Rauschfilter
-6. ⬜ Feinschliff: Fehlerzustände im Menü-Icon, Snooze pro Watch,
-   Diff-Anzeige „was hat sich geändert“
+6. ✅ Feinschliff: Fehlerzustand im Menü-Icon (rot eingefärbt), Snooze pro Watch
+   (unterdrückt nur Benachrichtigungen, Checks laufen weiter), Diff-Auszug
+   „vorher/nachher“ in Notification und Editor

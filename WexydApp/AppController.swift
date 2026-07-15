@@ -11,7 +11,18 @@ final class AppController: ObservableObject {
     @Published private(set) var watches: [Watch] = []
     @Published private(set) var statusLine = "Starte …"
     @Published private(set) var checkInfo: [UUID: String] = [:]
+    @Published private(set) var lastChange: [UUID: ChangeDescription] = [:]
+    @Published private(set) var erroredWatchIDs: Set<UUID> = []
     @Published private(set) var notificationStatus = "Unbekannt"
+
+    /// SF-Symbol fürs Menüleisten-Icon: signalisiert Fehlerzustände, ohne dass
+    /// der User das Menü öffnen muss.
+    var menuBarSymbolName: String {
+        erroredWatchIDs.isEmpty ? "binoculars" : "binoculars.fill"
+    }
+
+    /// Wird bei Fehlern rot eingefärbt (siehe Menü-Label).
+    var hasErrors: Bool { !erroredWatchIDs.isEmpty }
     @Published var launchAtLogin: Bool {
         didSet { applyLaunchAtLogin() }
     }
@@ -89,7 +100,26 @@ final class AppController: ObservableObject {
 
     func removeWatch(id: UUID) {
         checkInfo[id] = nil
+        lastChange[id] = nil
+        erroredWatchIDs.remove(id)
         Task { try? await engine.removeWatch(id: id) }
+    }
+
+    // MARK: - Snooze (GUI)
+
+    /// Pausiert Benachrichtigungen für einen Watch für die angegebene Dauer.
+    /// Die periodischen Checks laufen weiter, damit der Vergleichsstand aktuell
+    /// bleibt — es wird nur nicht benachrichtigt.
+    func snooze(_ watch: Watch, for duration: TimeInterval) {
+        var updated = watch
+        updated.snoozedUntil = Date().addingTimeInterval(duration)
+        Task { try? await engine.updateWatch(updated) }
+    }
+
+    func endSnooze(_ watch: Watch) {
+        var updated = watch
+        updated.snoozedUntil = nil
+        Task { try? await engine.updateWatch(updated) }
     }
 
     // MARK: - Benachrichtigungen (GUI)
@@ -143,16 +173,27 @@ final class AppController: ObservableObject {
             case .initial:
                 statusLine = "Erster Abruf um \(time)"
                 checkInfo[watch.id] = "Baseline erfasst um \(time)"
+                erroredWatchIDs.remove(watch.id)
             case .unchanged:
                 statusLine = "Zuletzt geprüft um \(time)"
                 checkInfo[watch.id] = "Unverändert, geprüft um \(time)"
+                erroredWatchIDs.remove(watch.id)
             case .changed(_, let description):
                 statusLine = "Änderung erkannt um \(time)"
                 checkInfo[watch.id] = "Änderung erkannt um \(time)"
-                notifications.postChange(for: watch, description: description)
+                lastChange[watch.id] = description
+                erroredWatchIDs.remove(watch.id)
+                // Snooze unterdrückt nur die Benachrichtigung; der Vergleichs-
+                // stand ist durch den Check bereits aktualisiert.
+                if watch.isSnoozed() {
+                    checkInfo[watch.id] = "Änderung um \(time) (Benachrichtigung pausiert)"
+                } else {
+                    notifications.postChange(for: watch, description: description)
+                }
             case .failed(let message):
                 statusLine = "Fehler um \(time): \(message)"
                 checkInfo[watch.id] = "Fehler um \(time): \(message)"
+                erroredWatchIDs.insert(watch.id)
             }
         }
     }
@@ -163,6 +204,9 @@ final class AppController: ObservableObject {
         for watch in await engine.currentWatches() {
             guard let status = await engine.status(for: watch.id) else { continue }
             checkInfo[watch.id] = Self.describe(status)
+            if status.lastError != nil {
+                erroredWatchIDs.insert(watch.id)
+            }
         }
     }
 

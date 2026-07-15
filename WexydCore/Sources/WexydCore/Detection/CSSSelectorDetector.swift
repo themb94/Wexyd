@@ -34,7 +34,8 @@ public struct CSSSelectorDetector: ChangeDetector {
         let snapshot = WatchSnapshot(
             fingerprint: fingerprint,
             fetchedAt: current.fetchedAt,
-            httpStatus: current.statusCode
+            httpStatus: current.statusCode,
+            excerpt: extracted.isEmpty ? "(kein Treffer für „\(selector)“)" : extracted
         )
 
         guard let previous, previous.fingerprint.hasPrefix(Self.prefix) else {
@@ -43,7 +44,11 @@ public struct CSSSelectorDetector: ChangeDetector {
         if previous.fingerprint == fingerprint {
             return .unchanged(snapshot)
         }
-        return .changed(snapshot, ChangeDescription(summary: "Der überwachte Bereich („\(selector)“) hat sich geändert."))
+        return .changed(snapshot, ChangeDescription(
+            summary: "Der überwachte Bereich („\(selector)“) hat sich geändert.",
+            previousExcerpt: previous.excerpt,
+            currentExcerpt: snapshot.excerpt
+        ))
     }
 
     static let prefix = "css:"

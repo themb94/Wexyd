@@ -27,10 +27,13 @@ public struct RawHashDetector: ChangeDetector {
             return .failed("HTTP \(current.statusCode)")
         }
 
+        // Sichtbaren Text als Auszug nutzen, damit die Diff-Anzeige auch bei
+        // Roh-Hash etwas Lesbares zeigt (statt HTML-Quelltext).
         let snapshot = WatchSnapshot(
             fingerprint: FNV1a.hexDigest(current.body),
             fetchedAt: current.fetchedAt,
-            httpStatus: current.statusCode
+            httpStatus: current.statusCode,
+            excerpt: HTMLTextExtractor.visibleText(from: current.bodyText)
         )
 
         guard let previous else {
@@ -39,7 +42,11 @@ public struct RawHashDetector: ChangeDetector {
         if previous.fingerprint == snapshot.fingerprint {
             return .unchanged(snapshot)
         }
-        return .changed(snapshot, ChangeDescription(summary: "Der Inhalt der Seite hat sich geändert."))
+        return .changed(snapshot, ChangeDescription(
+            summary: "Der Inhalt der Seite hat sich geändert.",
+            previousExcerpt: previous.excerpt,
+            currentExcerpt: snapshot.excerpt
+        ))
     }
 }
 
