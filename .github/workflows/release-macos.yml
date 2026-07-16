@@ -1,0 +1,269 @@
+# Release-Pipeline für Wexyd: baut, signiert (Developer ID), notarisiert,
+# heftet das Notarisierungs-Ticket an, erzeugt ein DMG (mit Applications-
+# Symlink) und lädt es als GitHub-Release-Asset hoch.
+#
+# Ausgelöst durch einen SemVer-Tag der Form vX.Y.Z (z. B. v0.1.0, v1.2.3).
+# Die Version aus dem Tag wird als CFBundleShortVersionString (MARKETING_VERSION)
+# in den Build injiziert, damit Tag und App-Version garantiert übereinstimmen.
+#
+# Benötigte Repository-Secrets (Settings → Secrets and variables → Actions):
+#   MACOS_CERTIFICATE_BASE64      base64-kodierte .p12 (Developer ID Application)
+#   MACOS_CERTIFICATE_PASSWORD    Passwort, mit dem die .p12 exportiert wurde
+#   APPLE_TEAM_ID                 10-stellige Team ID (z. B. AB12CD34EF)
+#   APPLE_ID                      Apple-ID-E-Mail des Developer-Accounts
+#   APPLE_APP_SPECIFIC_PASSWORD   app-spezifisches Passwort für notarytool
+#
+# Details zur Einrichtung: siehe RELEASING.md
+
+name: Release (macOS)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag zum Bauen (z. B. v0.1.0). Muss existieren."
+        required: true
+
+permissions:
+  contents: write # nötig, um das GitHub-Release zu erstellen/zu bearbeiten
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Xcode 16 auswählen
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.0"
+
+      - name: Version aus Tag ableiten & prüfen
+        id: version
+        run: |
+          set -euo pipefail
+          RAW="${{ github.event.inputs.tag || github.ref_name }}"
+          # führendes refs/tags/ bzw. v entfernen
+          TAG="${RAW#refs/tags/}"
+          VERSION="${TAG#v}"
+          # strikte SemVer-Prüfung (X.Y.Z, optional -prerelease/+build)
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Tag '$TAG' ist kein gültiges SemVer vX.Y.Z"
+            exit 1
+          fi
+          echo "tag=$TAG"          >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION"  >> "$GITHUB_OUTPUT"
+          echo "dmg=Wexyd-$VERSION.dmg" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION (Tag: $TAG)"
+
+      - name: Signier-Zertifikat in temporäre Keychain importieren
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/developer_id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          # zufälliges Keychain-Passwort – kein Secret nötig
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+
+          echo -n "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          security import "$CERT_PATH" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+
+          # codesign/xcodebuild ohne interaktiven Dialog erlauben
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+
+          # temporäre Keychain in die Suchliste aufnehmen
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          # Namen der Signatur-Identität ermitteln und weiterreichen
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+            | grep 'Developer ID Application' | head -1 \
+            | sed -E 's/.*"(.*)".*/\1/')"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::Keine 'Developer ID Application'-Identität in der Keychain gefunden"
+            exit 1
+          fi
+          echo "Signatur-Identität: $IDENTITY"
+          echo "SIGN_IDENTITY=$IDENTITY"   >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: App archivieren (Release, Developer ID)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project Wexyd.xcodeproj \
+            -scheme Wexyd \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/Wexyd.xcarchive" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_IDENTITY="Developer ID Application" \
+            OTHER_CODE_SIGN_FLAGS="--timestamp --options=runtime"
+          # sicherstellen, dass das Archiv wirklich existiert
+          test -d "$RUNNER_TEMP/Wexyd.xcarchive/Products/Applications/Wexyd.app"
+
+      - name: Archiv exportieren (developer-id)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>developer-id</string>
+            <key>teamID</key>
+            <string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Developer ID Application</string>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Wexyd.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+          test -d "$RUNNER_TEMP/export/Wexyd.app"
+
+      - name: Signatur & Version verifizieren
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/export/Wexyd.app"
+          codesign --verify --strict --verbose=2 "$APP"
+          codesign -dv --verbose=4 "$APP" 2>&1 | grep -E 'Authority=Developer ID Application|flags.*runtime'
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          echo "CFBundleShortVersionString im Bundle: $PLIST_VERSION"
+          if [ "$PLIST_VERSION" != "${{ steps.version.outputs.version }}" ]; then
+            echo "::error::App-Version ($PLIST_VERSION) weicht vom Tag (${{ steps.version.outputs.version }}) ab"
+            exit 1
+          fi
+
+      - name: App notarisieren & Ticket anheften
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/export/Wexyd.app"
+          # notarytool erwartet ein Archiv (zip) der .app
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/Wexyd.zip"
+
+          xcrun notarytool submit "$RUNNER_TEMP/Wexyd.zip" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait
+
+          # Ticket dauerhaft an die .app heften (Offline-Gatekeeper-Prüfung)
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+
+      - name: DMG erzeugen (mit Applications-Symlink)
+        id: dmg
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/export/Wexyd.app"
+          STAGE="$RUNNER_TEMP/dmg-staging"
+          DMG="${{ steps.version.outputs.dmg }}"
+
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -R "$APP" "$STAGE/"
+          # Drag-and-Drop-Ziel
+          ln -s /Applications "$STAGE/Applications"
+
+          hdiutil create \
+            -volname "Wexyd ${{ steps.version.outputs.version }}" \
+            -srcfolder "$STAGE" \
+            -fs HFS+ \
+            -format UDZO \
+            -ov \
+            "$DMG"
+
+          echo "path=$DMG" >> "$GITHUB_OUTPUT"
+
+      - name: DMG notarisieren & Ticket anheften
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          set -euo pipefail
+          DMG="${{ steps.dmg.outputs.path }}"
+          xcrun notarytool submit "$DMG" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          # Endkontrolle wie bei einem frischen Download
+          spctl --assess --type open --context context:primary-signature -v "$DMG" || true
+
+      - name: SHA256 berechnen
+        id: checksum
+        run: |
+          set -euo pipefail
+          DMG="${{ steps.dmg.outputs.path }}"
+          SHA="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+          echo "$SHA  $DMG" > "$DMG.sha256"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "### Wexyd ${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Asset | SHA256 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------|--------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| \`$DMG\` | \`$SHA\` |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: GitHub-Release erstellen & Assets hochladen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Wexyd ${{ steps.version.outputs.version }}
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
+          files: |
+            ${{ steps.dmg.outputs.path }}
+            ${{ steps.dmg.outputs.path }}.sha256
+          body: |
+            ## Wexyd ${{ steps.version.outputs.version }}
+
+            Signiertes & notarisiertes DMG für macOS 14+ (Apple Silicon & Intel, universal).
+
+            **Installation:** DMG öffnen und Wexyd in den Ordner „Programme“ ziehen.
+
+            ### Prüfsumme
+
+            ```
+            SHA256 (${{ steps.dmg.outputs.path }}) = ${{ steps.checksum.outputs.sha256 }}
+            ```
+
+      - name: Temporäre Keychain aufräumen
+        if: always()
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH" || true

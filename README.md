@@ -78,6 +78,21 @@ Alle Daten liegen als JSON unter:
 ~/Library/Application Support/Wexyd/settings.json   ← Standard-Intervall
 ```
 
+## Installation (Release-DMG)
+
+Fertige, signierte und notarisierte DMGs liegen unter
+[Releases](https://github.com/themb94/wexyd/releases). DMG öffnen und Wexyd in
+den Ordner „Programme“ ziehen. Ein Homebrew-Tap ist geplant.
+
+## Release erstellen
+
+Ein SemVer-Tag `vX.Y.Z` (z. B. `git tag v0.1.0 && git push origin v0.1.0`)
+startet die Pipeline `.github/workflows/release-macos.yml`, die die App baut,
+mit **Developer ID** signiert, **notarisiert**, das Ticket anheftet, ein DMG
+(`Wexyd-{version}.dmg`) mit SHA256 erzeugt und als GitHub-Release
+veröffentlicht. Einrichtung von Zertifikat, Secrets und Apple-Account:
+siehe [RELEASING.md](RELEASING.md).
+
 ## Core-Tests (ohne Xcode, auch unter Linux)
 
 ```sh

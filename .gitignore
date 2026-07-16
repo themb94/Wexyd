@@ -9,3 +9,9 @@ DerivedData/
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# Release-Artefakte (lokal)
+*.dmg
+*.dmg.sha256
+*.xcarchive
+export/
