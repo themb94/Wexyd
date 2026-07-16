@@ -71,6 +71,7 @@ struct WatchesTab: View {
     @EnvironmentObject private var controller: AppController
     @EnvironmentObject private var loc: LocalizationManager
     @State private var selection: UUID?
+    @State private var showingAddSheet = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -106,7 +107,7 @@ struct WatchesTab: View {
                 Divider()
                 HStack(spacing: 8) {
                     Button {
-                        selection = controller.createWatch()
+                        showingAddSheet = true
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -148,6 +149,117 @@ struct WatchesTab: View {
                 .background(.background)
             }
         }
+        .sheet(isPresented: $showingAddSheet) {
+            AddWatchSheet { name, url in
+                selection = controller.createWatch(name: name, url: url)
+            }
+            .environmentObject(loc)
+        }
+    }
+}
+
+// MARK: - Hinzufügen-Dialog
+
+/// Popup zum Anlegen eines Watches: fragt URL (Pflicht) und optionalen Namen ab.
+struct AddWatchSheet: View {
+    @EnvironmentObject private var loc: LocalizationManager
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var name = ""
+    @State private var urlString = ""
+
+    /// Wird mit gültigem Namen + URL aufgerufen, wenn der User bestätigt.
+    let onAdd: (String, URL) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(loc.t(.addWatchTitle))
+                .font(.headline)
+
+            VStack(spacing: 10) {
+                TextField(loc.t(.fieldURL), text: $urlString, prompt: Text(verbatim: "https://…"))
+                TextField(loc.t(.fieldName), text: $name, prompt: Text(loc.t(.namePlaceholderOptional)))
+            }
+            .textFieldStyle(.roundedBorder)
+
+            HStack {
+                Spacer()
+                Button(loc.t(.actionCancel)) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(loc.t(.actionAdd)) { confirm() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(resolvedURL == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+
+    private var resolvedURL: URL? {
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              url.host != nil else {
+            return nil
+        }
+        return url
+    }
+
+    private func confirm() {
+        guard let url = resolvedURL else { return }
+        onAdd(name.trimmingCharacters(in: .whitespacesAndNewlines), url)
+        dismiss()
+    }
+}
+
+// MARK: - Keyword-Dialog
+
+/// Popup zum Eingeben/Ändern des Keywords, nach dem gesucht werden soll.
+struct KeywordSheet: View {
+    @EnvironmentObject private var loc: LocalizationManager
+    @Environment(\.dismiss) private var dismiss
+
+    let appears: Bool
+    @State private var keyword: String
+    let onSave: (String) -> Void
+
+    init(initial: String, appears: Bool, onSave: @escaping (String) -> Void) {
+        self.appears = appears
+        self.onSave = onSave
+        _keyword = State(initialValue: initial)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(loc.t(.keywordSheetTitle))
+                .font(.headline)
+
+            TextField(
+                loc.t(.fieldKeyword),
+                text: $keyword,
+                prompt: Text(appears ? loc.t(.keywordAppearsPrompt) : loc.t(.keywordDisappearsPrompt))
+            )
+            .textFieldStyle(.roundedBorder)
+
+            Text(appears ? loc.t(.ruleKeywordAppearsDesc) : loc.t(.ruleKeywordDisappearsDesc))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack {
+                Spacer()
+                Button(loc.t(.actionCancel)) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(loc.t(.actionSave)) {
+                    onSave(keyword.trimmingCharacters(in: .whitespacesAndNewlines))
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
     }
 }
 
@@ -173,6 +285,7 @@ struct WatchEditor: View {
     @State private var ruleKind: RuleKind
     @State private var keyword: String
     @State private var selector: String
+    @State private var showingKeywordSheet = false
 
     init(watch: Watch) {
         self.watch = watch
@@ -209,6 +322,12 @@ struct WatchEditor: View {
             header
             Divider()
             editorForm
+        }
+        .sheet(isPresented: $showingKeywordSheet) {
+            KeywordSheet(initial: keyword, appears: ruleKind == .keywordAppears) { newKeyword in
+                keyword = newKeyword
+            }
+            .environmentObject(loc)
         }
     }
 
@@ -304,11 +423,15 @@ struct WatchEditor: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 case .keywordDisappears, .keywordAppears:
-                    TextField(
-                        loc.t(.fieldKeyword),
-                        text: $keyword,
-                        prompt: Text(ruleKind == .keywordDisappears ? loc.t(.keywordDisappearsPrompt) : loc.t(.keywordAppearsPrompt))
-                    )
+                    HStack {
+                        Text(keyword.isEmpty ? loc.t(.keywordNone) : keyword)
+                            .foregroundStyle(keyword.isEmpty ? .secondary : .primary)
+                            .lineLimit(1)
+                        Spacer()
+                        Button(keyword.isEmpty ? loc.t(.keywordButtonSet) : loc.t(.keywordButtonChange)) {
+                            showingKeywordSheet = true
+                        }
+                    }
                     Text(ruleKind == .keywordDisappears ? loc.t(.ruleKeywordDisappearsDesc) : loc.t(.ruleKeywordAppearsDesc))
                         .font(.caption)
                         .foregroundStyle(.secondary)

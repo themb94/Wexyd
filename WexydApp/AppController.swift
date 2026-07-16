@@ -83,14 +83,14 @@ final class AppController: ObservableObject {
 
     // MARK: - Watch-Verwaltung (GUI)
 
-    /// Legt einen neuen Watch mit Platzhalterwerten an und gibt seine ID
-    /// zurück, damit die Liste ihn direkt auswählen kann.
+    /// Legt einen neuen Watch mit konkreter URL/Name an (aus dem Hinzufügen-
+    /// Dialog) und gibt seine ID zurück, damit die Liste ihn direkt auswählt.
     @discardableResult
-    func createWatch() -> UUID {
+    func createWatch(name: String, url: URL) -> UUID {
         let watch = Watch(
-            name: localization.t(.watchNewName),
-            url: URL(string: "https://example.com/")!,
-            isEnabled: false,
+            name: name.isEmpty ? (url.host ?? localization.t(.watchNewName)) : name,
+            url: url,
+            isEnabled: true,
             rule: .smartContent
         )
         Task { try? await engine.addWatch(watch) }

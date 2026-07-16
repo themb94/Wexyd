@@ -46,6 +46,9 @@ enum LocKey: Hashable {
     case infoErrorPrefix, infoChecked, infoCheckedChange, infoNeverChecked
     // Benachrichtigungs-Berechtigung
     case authAuthorized, authDenied, authNotDetermined, authProvisional, authUnknown
+    // Dialoge (Sheets)
+    case addWatchTitle, namePlaceholderOptional, actionCancel, actionAdd
+    case keywordSheetTitle, keywordButtonSet, keywordButtonChange, keywordNone
     // Status-Badges
     case badgeActive, badgePaused, badgeError, badgeInactive
     // Default-Namen
@@ -227,6 +230,15 @@ final class LocalizationManager: ObservableObject {
         .authProvisional: "Limited",
         .authUnknown: "Unknown",
 
+        .addWatchTitle: "Add a new watch",
+        .namePlaceholderOptional: "Optional",
+        .actionCancel: "Cancel",
+        .actionAdd: "Add",
+        .keywordSheetTitle: "What should be searched for?",
+        .keywordButtonSet: "Set keyword …",
+        .keywordButtonChange: "Change keyword …",
+        .keywordNone: "No keyword set",
+
         .badgeActive: "Active",
         .badgePaused: "Paused",
         .badgeError: "Error",
@@ -341,6 +353,15 @@ final class LocalizationManager: ObservableObject {
         .authNotDetermined: "Noch nicht angefragt",
         .authProvisional: "Eingeschränkt erlaubt",
         .authUnknown: "Unbekannt",
+
+        .addWatchTitle: "Neuen Watch hinzufügen",
+        .namePlaceholderOptional: "Optional",
+        .actionCancel: "Abbrechen",
+        .actionAdd: "Hinzufügen",
+        .keywordSheetTitle: "Wonach soll gesucht werden?",
+        .keywordButtonSet: "Keyword festlegen …",
+        .keywordButtonChange: "Keyword ändern …",
+        .keywordNone: "Kein Keyword festgelegt",
 
         .badgeActive: "Aktiv",
         .badgePaused: "Pausiert",
