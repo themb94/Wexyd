@@ -176,11 +176,18 @@ struct AddWatchSheet: View {
             Text(loc.t(.addWatchTitle))
                 .font(.headline)
 
-            VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
                 TextField(loc.t(.fieldURL), text: $urlString, prompt: Text(verbatim: "https://…"))
-                TextField(loc.t(.fieldName), text: $name, prompt: Text(loc.t(.namePlaceholderOptional)))
+                    .textFieldStyle(.roundedBorder)
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField(loc.t(.fieldName), text: $name, prompt: Text(loc.t(.addWatchNamePrompt)))
+                        .textFieldStyle(.roundedBorder)
+                    Text(loc.t(.addWatchNameHint))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .textFieldStyle(.roundedBorder)
 
             HStack {
                 Spacer()

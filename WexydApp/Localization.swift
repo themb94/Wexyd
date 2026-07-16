@@ -47,7 +47,7 @@ enum LocKey: Hashable {
     // Benachrichtigungs-Berechtigung
     case authAuthorized, authDenied, authNotDetermined, authProvisional, authUnknown
     // Dialoge (Sheets)
-    case addWatchTitle, namePlaceholderOptional, actionCancel, actionAdd
+    case addWatchTitle, addWatchNamePrompt, addWatchNameHint, actionCancel, actionAdd
     case keywordSheetTitle, keywordButtonSet, keywordButtonChange, keywordNone
     // Status-Badges
     case badgeActive, badgePaused, badgeError, badgeInactive
@@ -231,7 +231,8 @@ final class LocalizationManager: ObservableObject {
         .authUnknown: "Unknown",
 
         .addWatchTitle: "Add a new watch",
-        .namePlaceholderOptional: "Optional",
+        .addWatchNamePrompt: "e.g. Concert tickets",
+        .addWatchNameHint: "Just a display name for the list — leave empty to use the website address. The keyword (if any) is set later on the watch itself.",
         .actionCancel: "Cancel",
         .actionAdd: "Add",
         .keywordSheetTitle: "What should be searched for?",
@@ -355,7 +356,8 @@ final class LocalizationManager: ObservableObject {
         .authUnknown: "Unbekannt",
 
         .addWatchTitle: "Neuen Watch hinzufügen",
-        .namePlaceholderOptional: "Optional",
+        .addWatchNamePrompt: "z. B. Konzertkarten",
+        .addWatchNameHint: "Nur ein Anzeigename für die Liste — leer lassen übernimmt die Website-Adresse. Das Keyword (falls gewünscht) legst du danach am Watch selbst fest.",
         .actionCancel: "Abbrechen",
         .actionAdd: "Hinzufügen",
         .keywordSheetTitle: "Wonach soll gesucht werden?",
