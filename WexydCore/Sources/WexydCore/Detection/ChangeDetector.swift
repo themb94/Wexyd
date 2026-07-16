@@ -43,7 +43,7 @@ public struct RawHashDetector: ChangeDetector {
             return .unchanged(snapshot)
         }
         return .changed(snapshot, ChangeDescription(
-            summary: "Der Inhalt der Seite hat sich geändert.",
+            reason: .contentChanged,
             previousExcerpt: previous.excerpt,
             currentExcerpt: snapshot.excerpt
         ))

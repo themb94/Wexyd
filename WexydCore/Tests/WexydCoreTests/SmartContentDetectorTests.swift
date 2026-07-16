@@ -92,7 +92,8 @@ final class SmartContentDetectorTests: XCTestCase {
         let available = "<html><body><h1>Karten</h1><p>Status: verfügbar</p><a>Jetzt kaufen</a></body></html>"
         let first = detector.assess(current: content(soldOut), previous: nil, watch: watch)
         let second = detector.assess(current: content(available), previous: snapshot(of: first), watch: watch)
-        guard case .changed = second else { return XCTFail("Expected .changed, got \(second)") }
+        guard case .changed(_, let description) = second else { return XCTFail("Expected .changed, got \(second)") }
+        XCTAssertEqual(description.reason, .relevantContentChanged)
     }
 
     func testBlockReorderingIsNotAChange() {

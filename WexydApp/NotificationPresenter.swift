@@ -22,10 +22,10 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
-    func postTest() {
+    func postTest(title: String, body: String) {
         let content = UNMutableNotificationContent()
-        content.title = "Wexyd"
-        content.body = "Testbenachrichtigung — so sieht ein Treffer aus."
+        content.title = title
+        content.body = body
         content.sound = .default
         let request = UNNotificationRequest(
             identifier: "wexyd.test.\(UUID().uuidString)",
@@ -35,20 +35,22 @@ final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
 
-    func postChange(for watch: Watch, description: ChangeDescription) {
+    /// Lokalisierung passiert im AppController; hier kommen fertige Texte an,
+    /// damit der Presenter sprachneutral bleibt.
+    func postChange(title: String, body: String, subtitle: String?, url: URL) {
         let content = UNMutableNotificationContent()
-        content.title = watch.name
-        content.body = description.summary
+        content.title = title
+        content.body = body
         // „Was hat sich geändert“ als Untertitel: der aktuelle Auszug ist am
         // aussagekräftigsten (z. B. der neu erschienene Text).
-        if let current = description.currentExcerpt, !current.isEmpty {
-            content.subtitle = current
+        if let subtitle, !subtitle.isEmpty {
+            content.subtitle = subtitle
         }
         content.sound = .default
-        content.userInfo = [Self.urlUserInfoKey: watch.url.absoluteString]
+        content.userInfo = [Self.urlUserInfoKey: url.absoluteString]
 
         let request = UNNotificationRequest(
-            identifier: "wexyd.change.\(watch.id.uuidString)",
+            identifier: "wexyd.change.\(url.absoluteString)",
             content: content,
             trigger: nil
         )

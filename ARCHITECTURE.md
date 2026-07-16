@@ -193,6 +193,28 @@ klein (Hash statt Roh-HTML), die Dateien bleiben menschenlesbar und trivial
 zu debuggen. Ablageort (von der Shell injiziert):
 `~/Library/Application Support/Wexyd/`.
 
+## 4b. Lokalisierung (Deutsch/Englisch)
+
+Konsequenz aus der Core/Shell-Trennung: **Der Core ist sprachneutral.** Statt
+fertige deutsche Sätze zu bauen, liefert er einen strukturierten `ChangeReason`
+(„Keyword erschienen", „Bereich geändert" …). Erst die Shell übersetzt das in
+die gewählte Anzeigesprache. Englisch ist die Basissprache — `ChangeReason`
+hat einen `englishSummary` als Fallback für Nicht-macOS-Consumer.
+
+In der Shell übernimmt ein `LocalizationManager` die Übersetzung. Bewusst als
+**reine Swift-Tabellen** (kein `.lproj`/String-Catalog): Das umgeht jede
+Ressourcen-/Projektverdrahtung, ist ohne Xcode-Build reviewbar, schaltet zur
+Laufzeit **sofort** um (die Tabellen hängen an einem `@Published`-Wert) und ist
+mit einem weiteren Dictionary trivial um eine Sprache erweiterbar.
+
+Sprachwahl:
+- **System (Standard):** erste unterstützte Sprache aus
+  `Locale.preferredLanguages`; ist keine dabei, **Englisch als Fallback**.
+- **English / Deutsch:** explizite Überschreibung, in `UserDefaults` persistiert.
+
+Bei der späteren Portierung wird nur die Shell-Tabelle neu implementiert; der
+sprachneutrale `ChangeReason` bleibt die gemeinsame Grundlage.
+
 ## 5. Datenfluss (ein Check)
 
 ```

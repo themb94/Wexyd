@@ -36,7 +36,7 @@ final class RuleBasedDetectorTests: XCTestCase {
         // Keyword weg → Alarm.
         let third = detector.assess(current: content("<p>Jetzt bestellen</p>"), previous: snapshot(of: second), watch: watch)
         guard case .changed(_, let description) = third else { return XCTFail("Expected .changed, got \(third)") }
-        XCTAssertTrue(description.summary.contains("ausverkauft"))
+        XCTAssertEqual(description.reason, .keywordDisappeared("ausverkauft"))
 
         // Rückweg (wieder ausverkauft) → Baseline aktualisieren, kein Alarm.
         let fourth = detector.assess(current: content("<p>ausverkauft</p>"), previous: snapshot(of: third), watch: watch)
@@ -55,7 +55,7 @@ final class RuleBasedDetectorTests: XCTestCase {
 
         let second = detector.assess(current: content("<p>Wieder verfügbar!</p>"), previous: snapshot(of: first), watch: watch)
         guard case .changed(_, let description) = second else { return XCTFail("Expected .changed, got \(second)") }
-        XCTAssertTrue(description.summary.contains("verfügbar"))
+        XCTAssertEqual(description.reason, .keywordAppeared("verfügbar"))
     }
 
     func testKeywordInScriptDoesNotCount() {
