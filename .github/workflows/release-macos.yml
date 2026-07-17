@@ -216,10 +216,15 @@ jobs:
         run: |
           set -euo pipefail
           DMG="${{ steps.dmg.outputs.path }}"
+          # --force überspringt nur die lokale Format-Vorprüfung von notarytool
+          # (hdiutil-UDZO-Images werden auf macOS 15 dort fälschlich abgelehnt);
+          # die eigentliche Notarisierung auf Apples Servern läuft voll durch.
+          # Unbedenklich, da die .app im DMG bereits notarisiert & gestapelt ist.
           xcrun notarytool submit "$DMG" \
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --force \
             --wait
           xcrun stapler staple "$DMG"
           xcrun stapler validate "$DMG"
