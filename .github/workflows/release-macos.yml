@@ -216,16 +216,37 @@ jobs:
         run: |
           set -euo pipefail
           DMG="${{ steps.dmg.outputs.path }}"
+
+          # Das DMG selbst mit Developer ID signieren. Ein signiertes, wohl-
+          # geformtes Container-Image ist Best Practice und die häufigste
+          # Ursache, wenn ein ansonsten korrekt notarisiertes App-Bundle im
+          # DMG dennoch als "Invalid" zurückkommt.
+          codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
+          codesign --verify --verbose=2 "$DMG"
+
           # --force überspringt nur die lokale Format-Vorprüfung von notarytool
-          # (hdiutil-UDZO-Images werden auf macOS 15 dort fälschlich abgelehnt);
+          # (hdiutil-UDZO-Images werden dort auf macOS 15 fälschlich abgelehnt);
           # die eigentliche Notarisierung auf Apples Servern läuft voll durch.
-          # Unbedenklich, da die .app im DMG bereits notarisiert & gestapelt ist.
-          xcrun notarytool submit "$DMG" \
+          SUBMIT_JSON="$(xcrun notarytool submit "$DMG" \
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_SPECIFIC_PASSWORD" \
             --force \
-            --wait
+            --output-format json \
+            --wait)"
+          echo "$SUBMIT_JSON"
+          SUBMISSION_ID="$(echo "$SUBMIT_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')"
+          STATUS="$(echo "$SUBMIT_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])')"
+
+          if [ "$STATUS" != "Accepted" ]; then
+            echo "::error::DMG-Notarisierung nicht akzeptiert (Status: $STATUS). Notar-Log:"
+            xcrun notarytool log "$SUBMISSION_ID" \
+              --apple-id "$APPLE_ID" \
+              --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_SPECIFIC_PASSWORD" || true
+            exit 1
+          fi
+
           xcrun stapler staple "$DMG"
           xcrun stapler validate "$DMG"
           # Endkontrolle wie bei einem frischen Download
