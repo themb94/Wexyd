@@ -191,20 +191,27 @@ jobs:
           APP="$RUNNER_TEMP/export/Wexyd.app"
           STAGE="$RUNNER_TEMP/dmg-staging"
           DMG="${{ steps.version.outputs.dmg }}"
+          RW="$RUNNER_TEMP/wexyd-rw.dmg"
 
-          rm -rf "$STAGE"
+          rm -rf "$STAGE" "$RW"
           mkdir -p "$STAGE"
           cp -R "$APP" "$STAGE/"
           # Drag-and-Drop-Ziel
           ln -s /Applications "$STAGE/Applications"
 
+          # Zweistufig: erst ein Read/Write-Image aus dem Staging-Ordner, dann
+          # nach UDZO konvertieren. Direkt aus -srcfolder erzeugte UDZO-Images
+          # lassen sich vom Apple-Notardienst teils nicht entpacken ("contents
+          # could not be extracted"); der convert-Schritt liefert ein sauberes,
+          # mountbares UDIF-Image.
           hdiutil create \
             -volname "Wexyd ${{ steps.version.outputs.version }}" \
             -srcfolder "$STAGE" \
             -fs HFS+ \
-            -format UDZO \
+            -format UDRW \
             -ov \
-            "$DMG"
+            "$RW"
+          hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG"
 
           echo "path=$DMG" >> "$GITHUB_OUTPUT"
 
