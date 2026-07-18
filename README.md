@@ -67,7 +67,8 @@ Beim ersten Start:
 - **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
   Vorher/Nachher-Auszug des überwachten Inhalts.
 - **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung kurz oben
-  rechts am Bildschirm — mit Sprechblase, was sich geändert hat; Klick darauf
+  rechts am Bildschirm (Pixelart-Look) — mit Sprechblase, was sich geändert
+  hat; Klick darauf
   öffnet die Seite. Im Allgemein-Tab abschaltbar und per Vorschau-Button
   ausprobierbar; Snooze unterdrückt auch das Maskottchen.
 - **Sprache:** Deutsch und Englisch, umschaltbar im Allgemein-Tab und sofort

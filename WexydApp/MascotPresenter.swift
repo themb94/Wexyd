@@ -136,8 +136,9 @@ struct MascotView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             bubble
+            // 90×105 = exakt 5 pt pro Sprite-Pixel (18 breit, 20 hoch + 1 Wipp-Zeile).
             MascotFigure()
-                .frame(width: 88, height: 100)
+                .frame(width: 90, height: 105)
         }
         .padding(14)
         .opacity(model.visible ? 1 : 0)
@@ -179,103 +180,103 @@ struct MascotView: View {
     }
 }
 
-/// „Wexy“ — komplett aus SwiftUI-Formen gezeichnet (keine Bild-Assets nötig):
-/// ein lila Kerlchen mit großen Augen und Fernglas, das sanft hin- und
-/// herwippt und mit dem Fernglas wedelt.
+/// „Wexy“ als Pixelart — der Sprite ist als Zeichen-Raster direkt im Code
+/// definiert (keine Bild-Assets) und wird per `Canvas` mit ganzzahligen
+/// Pixelgrößen gerendert, damit die Kanten gestochen scharf bleiben.
+/// Animiert im klassischen Zwei-Frame-Stil: pixelweises Wippen + Blinzeln,
+/// bewusst ohne weiche Übergänge.
 struct MascotFigure: View {
-    @State private var isBobbing = false
-    @State private var isWaving = false
+    /// 18×20-Raster. Zeichen → Farbe siehe `PixelSpriteView.palette`;
+    /// `.` ist transparent.
+    static let idleFrame: [String] = [
+        "........YY........",
+        "........YY........",
+        "........DD........",
+        "......DDDDDD......",
+        ".....DPPPPPPD.....",
+        "....DPLLPPPPPD....",
+        "...DPLPPPPPPPPD...",
+        "..DPWWWPPPPWWWPD..",
+        "..DPWBWPPPPWBWPD..",
+        "..DPWWWPPPPWWWPD..",
+        "..DPKKPPPPPPKKPD..",
+        "..DPPPBPPPPBPPPD..",
+        "..DPPPPBBBBPPPPD..",
+        "..DPPYYYPPYYYPPD..",
+        "..DPPYOYPPYOYPPD..",
+        "..DPPYYYPPYYYPPD..",
+        "...DPPPPPPPPPPD...",
+        "....DPPPPPPPPD....",
+        ".....DDPPPPDD.....",
+        ".......DDDD.......",
+    ]
 
-    private let bodyGradient = LinearGradient(
-        colors: [Color.purple.opacity(0.75), Color.purple],
-        startPoint: .top,
-        endPoint: .bottom
-    )
+    /// Blinzel-Frame: identisch, nur die Augenzeilen sind geschlossen.
+    static let blinkFrame: [String] = {
+        var rows = idleFrame
+        rows[7] = "..DPPPPPPPPPPPPD.."
+        rows[8] = "..DPBBBPPPPBBBPD.."
+        rows[9] = "..DPPPPPPPPPPPPD.."
+        return rows
+    }()
+
+    private static let frameDuration: TimeInterval = 0.55
 
     var body: some View {
-        ZStack {
-            // Antenne
-            VStack(spacing: 0) {
-                Circle()
-                    .fill(.yellow)
-                    .frame(width: 10, height: 10)
-                Rectangle()
-                    .fill(Color.purple)
-                    .frame(width: 3, height: 10)
-            }
-            .offset(y: -46)
-
-            // Körper
-            Ellipse()
-                .fill(bodyGradient)
-                .frame(width: 74, height: 82)
-                .overlay(Ellipse().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
-
-            // Augen
-            HStack(spacing: 12) {
-                MascotEye()
-                MascotEye()
-            }
-            .offset(y: -12)
-
-            // Wangen
-            HStack(spacing: 42) {
-                Circle().fill(Color.pink.opacity(0.55)).frame(width: 9, height: 9)
-                Circle().fill(Color.pink.opacity(0.55)).frame(width: 9, height: 9)
-            }
-            .offset(y: 2)
-
-            // Lächeln
-            MascotSmile()
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .frame(width: 22, height: 9)
-                .offset(y: 8)
-
-            // Fernglas — das Markenzeichen der App, fröhlich geschwenkt.
-            Image(systemName: "binoculars.fill")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(.yellow)
-                .rotationEffect(.degrees(isWaving ? -16 : 10), anchor: .bottomLeading)
-                .offset(x: 30, y: 24)
-                .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: isWaving)
-        }
-        .rotationEffect(.degrees(isBobbing ? 2.5 : -2.5), anchor: .bottom)
-        .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: isBobbing)
-        .onAppear {
-            isBobbing = true
-            isWaving = true
+        TimelineView(.periodic(from: .now, by: Self.frameDuration)) { context in
+            let tick = Int(context.date.timeIntervalSinceReferenceDate / Self.frameDuration)
+            PixelSpriteView(
+                rows: tick % 7 == 0 ? Self.blinkFrame : Self.idleFrame,
+                bobbed: tick % 2 == 1
+            )
         }
     }
 }
 
-struct MascotEye: View {
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(.white)
-                .frame(width: 18, height: 18)
-            Circle()
-                .fill(Color.black.opacity(0.85))
-                .frame(width: 8, height: 8)
-                .offset(x: 1, y: 1)
-            // Glanzpunkt
-            Circle()
-                .fill(.white)
-                .frame(width: 3, height: 3)
-                .offset(x: -1, y: -1)
-        }
-    }
-}
+/// Rendert ein Zeichen-Raster als Pixelgrafik. Die Pixelgröße wird auf ganze
+/// Punkte abgerundet und das Raster zentriert — so gibt es keine Subpixel-
+/// Kanten und keine Fugen zwischen benachbarten Pixeln.
+struct PixelSpriteView: View {
+    let rows: [String]
+    /// Um einen Pixel nach unten versetzt zeichnen (Idle-Wippen).
+    let bobbed: Bool
 
-struct MascotSmile: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: rect.minY),
-            control: CGPoint(x: rect.midX, y: rect.maxY)
-        )
-        return path
+    static let palette: [Character: Color] = [
+        "D": Color(red: 0.16, green: 0.09, blue: 0.30),  // Umriss, dunkles Lila
+        "P": Color(red: 0.55, green: 0.36, blue: 0.85),  // Körper
+        "L": Color(red: 0.73, green: 0.58, blue: 0.96),  // Glanzlicht
+        "W": Color.white,                                // Augen
+        "B": Color(red: 0.10, green: 0.08, blue: 0.15),  // Pupillen/Mund
+        "Y": Color(red: 1.00, green: 0.80, blue: 0.25),  // Fernglas, Antenne
+        "O": Color(red: 0.80, green: 0.55, blue: 0.10),  // Fernglas-Schattierung
+        "K": Color(red: 0.97, green: 0.56, blue: 0.66),  // Wangen
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            let gridWidth = rows.first?.count ?? 0
+            let gridHeight = rows.count
+            guard gridWidth > 0, gridHeight > 0 else { return }
+            // +1 Zeile Luft, damit das Wippen nicht unten anstößt.
+            let pixel = max(1, min(
+                (size.width / CGFloat(gridWidth)).rounded(.down),
+                (size.height / CGFloat(gridHeight + 1)).rounded(.down)
+            ))
+            let xOrigin = ((size.width - pixel * CGFloat(gridWidth)) / 2).rounded(.down)
+            let yOrigin = bobbed ? pixel : 0
+
+            for (y, row) in rows.enumerated() {
+                for (x, character) in row.enumerated() {
+                    guard let color = Self.palette[character] else { continue }
+                    let rect = CGRect(
+                        x: xOrigin + CGFloat(x) * pixel,
+                        y: yOrigin + CGFloat(y) * pixel,
+                        width: pixel,
+                        height: pixel
+                    )
+                    context.fill(Path(rect), with: .color(color))
+                }
+            }
+        }
     }
 }

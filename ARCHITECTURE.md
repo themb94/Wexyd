@@ -245,5 +245,6 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
    (unterdrückt nur Benachrichtigungen, Checks laufen weiter), Diff-Auszug
    „vorher/nachher“ in Notification und Editor
 7. ✅ Maskottchen „Wexy“: schwebendes Panel oben rechts bei erkannter Änderung
-   (`MascotPresenter`, reine Shell — komplett aus SwiftUI-Formen gezeichnet,
-   keine Bild-Assets); abschaltbar im Allgemein-Tab, respektiert Snooze
+   (`MascotPresenter`, reine Shell — Pixelart-Sprite als Zeichen-Raster im
+   Code, per `Canvas` gerendert, keine Bild-Assets); abschaltbar im
+   Allgemein-Tab, respektiert Snooze
