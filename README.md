@@ -10,10 +10,41 @@ beschrieben. Kurzfassung: plattformunabhängiger Core als Swift Package
 (`WexydCore/`, baut auch unter Linux — von CI erzwungen), dünne macOS-Shell
 (`WexydApp/`).
 
+## Installation
+
+1. Neuestes `Wexyd-{version}.dmg` von der
+   [Releases-Seite](https://github.com/themb94/wexyd/releases/latest) laden.
+2. DMG öffnen und **Wexyd** in den Ordner **Programme** ziehen.
+3. Wexyd aus **Programme** starten. Die App ist mit Developer ID signiert und
+   von Apple **notarisiert**, öffnet also ohne „nicht verifizierter
+   Entwickler“-Warnung (beim allerersten Start zeigt macOS ggf. die normale
+   „… wurde aus dem Internet geladen“-Rückfrage → *Öffnen*).
+
+Wexyd ist eine **reine Menüleisten-App**: Oben rechts in der Menüleiste
+erscheint ein Fernglas-Symbol — **kein Dock-Icon und kein Fenster**. Über das
+Symbol erreichst du „Watches verwalten …“, „Jetzt prüfen“ und die
+Einstellungen.
+
+Beim ersten Start:
+- fragt Wexyd nach der Berechtigung für **Mitteilungen** → erlauben (ohne sie
+  gibt es keine Benachrichtigungen bei Änderungen);
+- registriert sich Wexyd als **Login-Item** (Autostart), abschaltbar unter
+  Systemeinstellungen → Allgemein → Anmeldeobjekte oder per Toggle im Menü.
+
+Prüfsumme vor der Installation verifizieren (optional):
+
+```sh
+shasum -a 256 ~/Downloads/Wexyd-0.1.0.dmg
+```
+
+Der Wert muss mit dem im Asset `Wexyd-{version}.dmg.sha256` (am selben Release)
+übereinstimmen. Ein Homebrew-Tap ist geplant (`brew install --cask …`).
+
 ## Anforderungen
 
-- macOS 14 (Sonoma) oder neuer, Apple Silicon
-- Xcode 16 oder neuer
+- **Nutzung:** macOS 14 (Sonoma) oder neuer; Apple Silicon oder Intel
+  (universelles Binary).
+- **Entwicklung/Build:** zusätzlich Xcode 16 oder neuer.
 
 ## Bauen & Starten
 
@@ -77,12 +108,6 @@ Alle Daten liegen als JSON unter:
 ~/Library/Application Support/Wexyd/state.json      ← letzter bekannter Stand
 ~/Library/Application Support/Wexyd/settings.json   ← Standard-Intervall
 ```
-
-## Installation (Release-DMG)
-
-Fertige, signierte und notarisierte DMGs liegen unter
-[Releases](https://github.com/themb94/wexyd/releases). DMG öffnen und Wexyd in
-den Ordner „Programme“ ziehen. Ein Homebrew-Tap ist geplant.
 
 ## Release erstellen
 
