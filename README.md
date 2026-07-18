@@ -66,6 +66,10 @@ Beim ersten Start:
   Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
 - **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
   Vorher/Nachher-Auszug des überwachten Inhalts.
+- **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung kurz oben
+  rechts am Bildschirm — mit Sprechblase, was sich geändert hat; Klick darauf
+  öffnet die Seite. Im Allgemein-Tab abschaltbar und per Vorschau-Button
+  ausprobierbar; Snooze unterdrückt auch das Maskottchen.
 - **Sprache:** Deutsch und Englisch, umschaltbar im Allgemein-Tab und sofort
   wirksam. Standard ist „System (automatisch)“ — Wexyd folgt der macOS-Sprache
   und fällt auf Englisch zurück, wenn die Systemsprache nicht unterstützt wird.

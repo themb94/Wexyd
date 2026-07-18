@@ -38,6 +38,8 @@ enum LocKey: Hashable {
     case sectionStart
     case notifPermission, notifSendTest, notifOpenSettings
     case sectionLanguage, languagePicker, languageSystem, languageEnglish, languageGerman, languageNote
+    // Maskottchen
+    case sectionMascot, mascotToggle, mascotDesc, mascotPreview, mascotHint, mascotPreviewBody
     // Intervalle
     case interval30s, interval1m, interval5m, interval15m, interval30m, interval1h, intervalCustom
     // Status/Info (dynamisch)
@@ -201,6 +203,13 @@ final class LocalizationManager: ObservableObject {
         .languageGerman: "Deutsch",
         .languageNote: "“System” follows the macOS language; if it isn’t available, English is used.",
 
+        .sectionMascot: "Mascot",
+        .mascotToggle: "Show mascot when a change is detected",
+        .mascotDesc: "Wexy briefly pops up in the top right corner of the screen when a page changes — in addition to the notification. Clicking the bubble opens the page.",
+        .mascotPreview: "Show mascot now",
+        .mascotHint: "Click to open the page",
+        .mascotPreviewBody: "Hi, I’m Wexy! I’ll pop up like this whenever one of your pages changes.",
+
         .interval30s: "30 seconds",
         .interval1m: "1 minute",
         .interval5m: "5 minutes",
@@ -325,6 +334,13 @@ final class LocalizationManager: ObservableObject {
         .languageEnglish: "English",
         .languageGerman: "Deutsch",
         .languageNote: "„System“ folgt der macOS-Sprache; ist sie nicht verfügbar, wird Englisch verwendet.",
+
+        .sectionMascot: "Maskottchen",
+        .mascotToggle: "Maskottchen zeigen, wenn eine Änderung erkannt wird",
+        .mascotDesc: "Wexy erscheint kurz oben rechts am Bildschirm, wenn sich eine Seite ändert — zusätzlich zur Benachrichtigung. Ein Klick auf die Sprechblase öffnet die Seite.",
+        .mascotPreview: "Maskottchen jetzt zeigen",
+        .mascotHint: "Klick öffnet die Seite",
+        .mascotPreviewBody: "Hallo, ich bin Wexy! So melde ich mich, wenn sich eine deiner Seiten ändert.",
 
         .interval30s: "30 Sekunden",
         .interval1m: "1 Minute",

@@ -621,6 +621,16 @@ struct GeneralTab: View {
                     }
                 }
             }
+
+            Section(loc.t(.sectionMascot)) {
+                Toggle(loc.t(.mascotToggle), isOn: $controller.mascotEnabled)
+                Button(loc.t(.mascotPreview)) {
+                    controller.previewMascot()
+                }
+                Text(loc.t(.mascotDesc))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onAppear {
