@@ -28,18 +28,27 @@ final class MascotModel: ObservableObject {
 final class MascotPresenter {
     private static let hideAnimationDuration: TimeInterval = 0.4
     private static let screenMargin: CGFloat = 8
+    private static let positionKey = "WexydMascotPosition"
 
     private let model = MascotModel()
     private var panel: NSPanel?
     private var hostingView: NSHostingView<MascotView>?
     private var autoHideTask: Task<Void, Never>?
     private var orderOutTask: Task<Void, Never>?
+    /// Auto-Hide-Dauer der aktuellen Einblendung — zum Wieder-Scharfstellen
+    /// nach einem Verschieben.
+    private var currentAutoHide: TimeInterval?
+    /// Startpunkte des laufenden Verschiebe-Vorgangs (Maus in Screen-
+    /// Koordinaten + Panel-Origin), gesetzt beim ersten Drag-Event.
+    private var dragMouseStart: NSPoint?
+    private var dragOriginStart: NSPoint?
 
     /// `autoHideAfter` in Sekunden; `nil` lässt das Maskottchen stehen, bis
     /// der User es wegklickt (Standard-Einstellung).
     func show(_ announcement: MascotAnnouncement, autoHideAfter: TimeInterval?) {
         autoHideTask?.cancel()
         orderOutTask?.cancel()
+        currentAutoHide = autoHideAfter
 
         let panel = ensurePanel()
         model.announcement = announcement
@@ -52,12 +61,15 @@ final class MascotPresenter {
             model.visible = true
         }
 
-        if let autoHideAfter {
-            autoHideTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(autoHideAfter))
-                guard !Task.isCancelled else { return }
-                self?.hide()
-            }
+        armAutoHide()
+    }
+
+    /// Vergisst die vom User gewählte Position — Wexy erscheint wieder oben
+    /// rechts. Ein gerade sichtbares Panel springt sofort zurück.
+    func resetPosition() {
+        UserDefaults.standard.removeObject(forKey: Self.positionKey)
+        if let panel, panel.isVisible {
+            layout(panel)
         }
     }
 
@@ -82,13 +94,73 @@ final class MascotPresenter {
         hide()
     }
 
+    /// Läuft bei jedem Drag-Event der Figur: verschiebt das Panel anhand der
+    /// globalen Mausposition — nicht der Gesten-Translation, denn die Geste
+    /// sitzt im Panel und würde beim Mitbewegen des Fensters rückkoppeln.
+    private func figureDragChanged() {
+        guard let panel else { return }
+        let mouse = NSEvent.mouseLocation
+        if dragMouseStart == nil {
+            dragMouseStart = mouse
+            dragOriginStart = panel.frame.origin
+            // Während des Verschiebens nicht unterm Cursor wegblenden.
+            autoHideTask?.cancel()
+        }
+        guard let mouseStart = dragMouseStart, let originStart = dragOriginStart else { return }
+        panel.setFrameOrigin(NSPoint(
+            x: originStart.x + (mouse.x - mouseStart.x),
+            y: originStart.y + (mouse.y - mouseStart.y)
+        ))
+    }
+
+    /// Drag-Ende: ohne nennenswerte Bewegung war es ein Klick auf Wexy
+    /// (öffnet wie die Sprechblase), sonst die neue Position merken.
+    private func figureDragEnded(moved: Bool) {
+        dragMouseStart = nil
+        dragOriginStart = nil
+        if moved {
+            if let panel {
+                saveTopLeft(NSPoint(x: panel.frame.minX, y: panel.frame.maxY))
+            }
+            armAutoHide()
+        } else {
+            openAnnouncement()
+        }
+    }
+
+    private func armAutoHide() {
+        guard let duration = currentAutoHide else { return }
+        autoHideTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled else { return }
+            self?.hide()
+        }
+    }
+
+    /// Als oberer linker Eckpunkt gespeichert: die Panelgröße hängt von der
+    /// Textlänge ab, so bleibt die Verankerung trotzdem stabil.
+    private func saveTopLeft(_ point: NSPoint) {
+        UserDefaults.standard.set(["x": point.x, "y": point.y], forKey: Self.positionKey)
+    }
+
+    private func storedTopLeft() -> NSPoint? {
+        guard let dict = UserDefaults.standard.dictionary(forKey: Self.positionKey),
+              let x = dict["x"] as? Double,
+              let y = dict["y"] as? Double else {
+            return nil
+        }
+        return NSPoint(x: x, y: y)
+    }
+
     private func ensurePanel() -> NSPanel {
         if let panel { return panel }
 
         let view = MascotView(
             model: model,
             onOpen: { [weak self] in self?.openAnnouncement() },
-            onClose: { [weak self] in self?.hide() }
+            onClose: { [weak self] in self?.hide() },
+            onFigureDrag: { [weak self] in self?.figureDragChanged() },
+            onFigureDragEnd: { [weak self] moved in self?.figureDragEnded(moved: moved) }
         )
         let hosting = NSHostingView(rootView: view)
 
@@ -115,12 +187,27 @@ final class MascotPresenter {
         return panel
     }
 
-    /// Oben rechts am Hauptbildschirm, direkt unter der Menüleiste — dort,
-    /// wo auch System-Notifications erscheinen.
+    /// Platziert das Panel an der vom User gewählten Position (oberer linker
+    /// Eckpunkt); ohne gespeicherte Position oben rechts am Hauptbildschirm,
+    /// direkt unter der Menüleiste — dort, wo auch System-Notifications
+    /// erscheinen.
     private func layout(_ panel: NSPanel) {
-        guard let screen = NSScreen.main else { return }
         let size = hostingView?.fittingSize ?? NSSize(width: 400, height: 150)
-        let visible = screen.visibleFrame
+
+        if let topLeft = storedTopLeft() {
+            // Auf den sichtbaren Bereich klemmen, falls sich Auflösung oder
+            // Bildschirm-Setup seit dem Speichern geändert haben.
+            let screen = NSScreen.screens.first { $0.frame.contains(topLeft) } ?? NSScreen.main
+            if let visible = screen?.visibleFrame {
+                var origin = NSPoint(x: topLeft.x, y: topLeft.y - size.height)
+                origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
+                origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
+                panel.setFrame(NSRect(origin: origin, size: size), display: true)
+                return
+            }
+        }
+
+        guard let visible = NSScreen.main?.visibleFrame else { return }
         let origin = NSPoint(
             x: visible.maxX - size.width - Self.screenMargin,
             y: visible.maxY - size.height - Self.screenMargin
@@ -136,6 +223,12 @@ struct MascotView: View {
     @ObservedObject var model: MascotModel
     let onOpen: () -> Void
     let onClose: () -> Void
+    let onFigureDrag: () -> Void
+    /// Bekommt `true`, wenn tatsächlich verschoben wurde (sonst war es ein Klick).
+    let onFigureDragEnd: (Bool) -> Void
+
+    /// Ab dieser Distanz (pt) gilt die Geste als Verschieben, nicht als Klick.
+    private static let dragThreshold: CGFloat = 4
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -143,6 +236,17 @@ struct MascotView: View {
             // 84×108 = exakt 6 pt pro Sprite-Pixel (14 breit, 18 hoch).
             MascotFigure()
                 .frame(width: 84, height: 108)
+                .contentShape(Rectangle())
+                // minimumDistance 0 fasst Klick und Verschieben in einer Geste
+                // zusammen — was ein Klick war, entscheidet die Distanz am Ende.
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in onFigureDrag() }
+                        .onEnded { value in
+                            let distance = hypot(value.translation.width, value.translation.height)
+                            onFigureDragEnd(distance >= Self.dragThreshold)
+                        }
+                )
         }
         .padding(14)
         .opacity(model.visible ? 1 : 0)

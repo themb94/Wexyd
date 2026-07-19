@@ -631,8 +631,13 @@ struct GeneralTab: View {
                     Text(loc.t(.interval1m)).tag(TimeInterval(60))
                 }
                 .disabled(!controller.mascotEnabled)
-                Button(loc.t(.mascotPreview)) {
-                    controller.previewMascot()
+                HStack {
+                    Button(loc.t(.mascotPreview)) {
+                        controller.previewMascot()
+                    }
+                    Button(loc.t(.mascotResetPosition)) {
+                        controller.resetMascotPosition()
+                    }
                 }
                 Text(loc.t(.mascotDesc))
                     .font(.caption)

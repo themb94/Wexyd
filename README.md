@@ -66,11 +66,13 @@ Beim ersten Start:
   Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
 - **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
   Vorher/Nachher-Auszug des überwachten Inhalts.
-- **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung oben rechts
-  am Bildschirm (Pixelart-Look) — mit Sprechblase, was sich geändert hat;
-  Klick darauf öffnet die Seite. Bleibt standardmäßig stehen, bis er
-  weggeklickt wird; alternativ ist im Allgemein-Tab eine Anzeigedauer
-  (10 s / 30 s / 1 min) wählbar. Solange das Maskottchen aktiv ist, ersetzt
+- **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung am Bildschirm
+  (Pixelart-Look) — mit Sprechblase, was sich geändert hat; Klick auf die
+  Sprechblase oder auf Wexy selbst öffnet die Seite. Bleibt standardmäßig
+  stehen, bis er weggeklickt wird; alternativ ist im Allgemein-Tab eine
+  Anzeigedauer (10 s / 30 s / 1 min) wählbar. Die Figur lässt sich frei auf
+  dem Bildschirm verschieben — die Position wird gemerkt und beim nächsten
+  Mal wiederverwendet („Position zurücksetzen“ im Allgemein-Tab). Solange das Maskottchen aktiv ist, ersetzt
   es die macOS-Benachrichtigung; ausgeschaltet kommt stattdessen wieder die
   normale Notification. Per Vorschau-Button ausprobierbar; Snooze unterdrückt
   auch das Maskottchen.

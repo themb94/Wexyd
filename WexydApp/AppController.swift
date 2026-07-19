@@ -170,6 +170,11 @@ final class AppController: ObservableObject {
         ), autoHideAfter: mascotDuration > 0 ? mascotDuration : nil)
     }
 
+    /// Setzt Wexys Position auf den Standard (oben rechts) zurück.
+    func resetMascotPosition() {
+        mascot.resetPosition()
+    }
+
     func openNotificationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
             NSWorkspace.shared.open(url)
