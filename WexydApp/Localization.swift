@@ -205,7 +205,7 @@ final class LocalizationManager: ObservableObject {
 
         .sectionMascot: "Mascot",
         .mascotToggle: "Show mascot when a change is detected",
-        .mascotDesc: "Wexy briefly pops up in the top right corner of the screen when a page changes — in addition to the notification. Clicking the bubble opens the page.",
+        .mascotDesc: "Wexy briefly pops up in the top right corner of the screen when a page changes and replaces the macOS notification. If the mascot is turned off, the regular notification is shown instead. Clicking the bubble opens the page.",
         .mascotPreview: "Show mascot now",
         .mascotHint: "Click to open the page",
         .mascotPreviewBody: "Hi, I’m Wexy! I’ll pop up like this whenever one of your pages changes.",
@@ -337,7 +337,7 @@ final class LocalizationManager: ObservableObject {
 
         .sectionMascot: "Maskottchen",
         .mascotToggle: "Maskottchen zeigen, wenn eine Änderung erkannt wird",
-        .mascotDesc: "Wexy erscheint kurz oben rechts am Bildschirm, wenn sich eine Seite ändert — zusätzlich zur Benachrichtigung. Ein Klick auf die Sprechblase öffnet die Seite.",
+        .mascotDesc: "Wexy erscheint kurz oben rechts am Bildschirm, wenn sich eine Seite ändert, und ersetzt dabei die macOS-Benachrichtigung. Ist das Maskottchen ausgeschaltet, kommt stattdessen die normale Benachrichtigung. Ein Klick auf die Sprechblase öffnet die Seite.",
         .mascotPreview: "Maskottchen jetzt zeigen",
         .mascotHint: "Klick öffnet die Seite",
         .mascotPreviewBody: "Hallo, ich bin Wexy! So melde ich mich, wenn sich eine deiner Seiten ändert.",

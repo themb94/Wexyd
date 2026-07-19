@@ -21,8 +21,9 @@ final class MascotModel: ObservableObject {
 }
 
 /// Zeigt das Maskottchen „Wexy“ als schwebendes, rahmenloses Panel oben rechts
-/// am Bildschirm, wenn eine Änderung erkannt wurde — zusätzlich zur nativen
-/// Notification. Bewusst reine Shell-Sache: der Core weiß nichts von UI.
+/// am Bildschirm, wenn eine Änderung erkannt wurde — anstelle der nativen
+/// Notification (bei ausgeschaltetem Maskottchen kommt stattdessen diese).
+/// Bewusst reine Shell-Sache: der Core weiß nichts von UI.
 @MainActor
 final class MascotPresenter {
     private static let displayDuration: TimeInterval = 12

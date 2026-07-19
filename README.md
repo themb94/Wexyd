@@ -68,8 +68,9 @@ Beim ersten Start:
   Vorher/Nachher-Auszug des überwachten Inhalts.
 - **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung kurz oben
   rechts am Bildschirm (Pixelart-Look) — mit Sprechblase, was sich geändert
-  hat; Klick darauf
-  öffnet die Seite. Im Allgemein-Tab abschaltbar und per Vorschau-Button
+  hat; Klick darauf öffnet die Seite. Solange das Maskottchen aktiv ist,
+  ersetzt es die macOS-Benachrichtigung; ausgeschaltet (Allgemein-Tab) kommt
+  stattdessen wieder die normale Notification. Per Vorschau-Button
   ausprobierbar; Snooze unterdrückt auch das Maskottchen.
 - **Sprache:** Deutsch und Englisch, umschaltbar im Allgemein-Tab und sofort
   wirksam. Standard ist „System (automatisch)“ — Wexyd folgt der macOS-Sprache

@@ -214,12 +214,8 @@ final class AppController: ObservableObject {
                     checkInfo[watch.id] = localization.t(.infoChangedSnoozed, time)
                 } else {
                     checkInfo[watch.id] = localization.t(.infoChanged, time)
-                    notifications.postChange(
-                        title: watch.name,
-                        body: localization.summary(for: description.reason),
-                        subtitle: description.currentExcerpt,
-                        url: watch.url
-                    )
+                    // Entweder Maskottchen oder native Notification — beides
+                    // zugleich wäre doppelt gemeldet.
                     if mascotEnabled {
                         mascot.show(MascotAnnouncement(
                             title: watch.name,
@@ -227,6 +223,13 @@ final class AppController: ObservableObject {
                             hint: localization.t(.mascotHint),
                             url: watch.url
                         ))
+                    } else {
+                        notifications.postChange(
+                            title: watch.name,
+                            body: localization.summary(for: description.reason),
+                            subtitle: description.currentExcerpt,
+                            url: watch.url
+                        )
                     }
                 }
             case .failed(let message):
