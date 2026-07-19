@@ -38,10 +38,20 @@ final class MascotPresenter {
     /// Auto-Hide-Dauer der aktuellen Einblendung — zum Wieder-Scharfstellen
     /// nach einem Verschieben.
     private var currentAutoHide: TimeInterval?
+    /// Ab dieser Distanz (pt, in Screen-Koordinaten) gilt die Geste als
+    /// Verschieben, nicht mehr als Klick.
+    private static let dragThreshold: CGFloat = 4
+
     /// Startpunkte des laufenden Verschiebe-Vorgangs (Maus in Screen-
     /// Koordinaten + Panel-Origin), gesetzt beim ersten Drag-Event.
     private var dragMouseStart: NSPoint?
     private var dragOriginStart: NSPoint?
+    /// Wurde der Schwellwert während dieser Geste überschritten? Muss hier im
+    /// Presenter über die globale Mausposition ermittelt werden: die Gesten-
+    /// Translation der View misst im Panel-Koordinatensystem, und das Panel
+    /// wandert beim Verschieben mit der Maus mit — die Translation bliebe
+    /// also nahe null und jede Verschiebung sähe wie ein Klick aus.
+    private var dragDidMove = false
 
     /// `autoHideAfter` in Sekunden; `nil` lässt das Maskottchen stehen, bis
     /// der User es wegklickt (Standard-Einstellung).
@@ -97,27 +107,34 @@ final class MascotPresenter {
     /// Läuft bei jedem Drag-Event der Figur: verschiebt das Panel anhand der
     /// globalen Mausposition — nicht der Gesten-Translation, denn die Geste
     /// sitzt im Panel und würde beim Mitbewegen des Fensters rückkoppeln.
+    /// Bewegt wird erst ab dem Schwellwert, damit ein Klick das Panel nicht
+    /// um ein paar Pixel verrutscht.
     private func figureDragChanged() {
         guard let panel else { return }
         let mouse = NSEvent.mouseLocation
-        if dragMouseStart == nil {
+        guard let mouseStart = dragMouseStart, let originStart = dragOriginStart else {
             dragMouseStart = mouse
             dragOriginStart = panel.frame.origin
+            dragDidMove = false
             // Während des Verschiebens nicht unterm Cursor wegblenden.
             autoHideTask?.cancel()
+            return
         }
-        guard let mouseStart = dragMouseStart, let originStart = dragOriginStart else { return }
-        panel.setFrameOrigin(NSPoint(
-            x: originStart.x + (mouse.x - mouseStart.x),
-            y: originStart.y + (mouse.y - mouseStart.y)
-        ))
+        let delta = NSPoint(x: mouse.x - mouseStart.x, y: mouse.y - mouseStart.y)
+        if !dragDidMove, hypot(delta.x, delta.y) >= Self.dragThreshold {
+            dragDidMove = true
+        }
+        guard dragDidMove else { return }
+        panel.setFrameOrigin(NSPoint(x: originStart.x + delta.x, y: originStart.y + delta.y))
     }
 
-    /// Drag-Ende: ohne nennenswerte Bewegung war es ein Klick auf Wexy
-    /// (öffnet wie die Sprechblase), sonst die neue Position merken.
-    private func figureDragEnded(moved: Bool) {
+    /// Drag-Ende: ohne Überschreiten des Schwellwerts war es ein Klick auf
+    /// Wexy (öffnet wie die Sprechblase), sonst die neue Position merken.
+    private func figureDragEnded() {
+        let moved = dragDidMove
         dragMouseStart = nil
         dragOriginStart = nil
+        dragDidMove = false
         if moved {
             if let panel {
                 saveTopLeft(NSPoint(x: panel.frame.minX, y: panel.frame.maxY))
@@ -160,7 +177,7 @@ final class MascotPresenter {
             onOpen: { [weak self] in self?.openAnnouncement() },
             onClose: { [weak self] in self?.hide() },
             onFigureDrag: { [weak self] in self?.figureDragChanged() },
-            onFigureDragEnd: { [weak self] moved in self?.figureDragEnded(moved: moved) }
+            onFigureDragEnd: { [weak self] in self?.figureDragEnded() }
         )
         let hosting = NSHostingView(rootView: view)
 
@@ -224,11 +241,10 @@ struct MascotView: View {
     let onOpen: () -> Void
     let onClose: () -> Void
     let onFigureDrag: () -> Void
-    /// Bekommt `true`, wenn tatsächlich verschoben wurde (sonst war es ein Klick).
-    let onFigureDragEnd: (Bool) -> Void
-
-    /// Ab dieser Distanz (pt) gilt die Geste als Verschieben, nicht als Klick.
-    private static let dragThreshold: CGFloat = 4
+    /// Ob es Klick oder Verschieben war, entscheidet der Presenter anhand der
+    /// globalen Mausposition — die Gesten-Translation taugt dafür nicht, weil
+    /// das Panel unter der Geste mitwandert.
+    let onFigureDragEnd: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -238,14 +254,11 @@ struct MascotView: View {
                 .frame(width: 84, height: 108)
                 .contentShape(Rectangle())
                 // minimumDistance 0 fasst Klick und Verschieben in einer Geste
-                // zusammen — was ein Klick war, entscheidet die Distanz am Ende.
+                // zusammen; die Unterscheidung trifft der Presenter.
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in onFigureDrag() }
-                        .onEnded { value in
-                            let distance = hypot(value.translation.width, value.translation.height)
-                            onFigureDragEnd(distance >= Self.dragThreshold)
-                        }
+                        .onEnded { _ in onFigureDragEnd() }
                 )
         }
         .padding(14)
