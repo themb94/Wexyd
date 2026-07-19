@@ -244,3 +244,7 @@ Beim Portieren wird ausschließlich die rechte Seite ersetzt.
 6. ✅ Feinschliff: Fehlerzustand im Menü-Icon (rot eingefärbt), Snooze pro Watch
    (unterdrückt nur Benachrichtigungen, Checks laufen weiter), Diff-Auszug
    „vorher/nachher“ in Notification und Editor
+7. ✅ Maskottchen „Wexy“: schwebendes Panel oben rechts bei erkannter Änderung
+   (`MascotPresenter`, reine Shell — Pixelart-Sprite als Zeichen-Raster im
+   Code, per `Canvas` gerendert, keine Bild-Assets); abschaltbar im
+   Allgemein-Tab, respektiert Snooze

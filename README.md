@@ -95,6 +95,16 @@ On first launch:
   the watch list, icons mark errors (⚠️) and snooze (🌙).
 - **"What changed":** the editor and the notification show a before/after
   excerpt of the watched content.
+- **Mascot "Wexy":** an orange pixel-art exclamation mark that pops up on
+  screen when a change is detected — with a speech bubble showing what
+  changed; clicking the bubble or Wexy himself opens the page. By default he
+  stays until dismissed; alternatively a display duration
+  (10 s / 30 s / 1 min) can be chosen in the General tab. The figure can be
+  dragged anywhere on the screen — the position is remembered and reused
+  next time ("Reset position" in the General tab). While the mascot is
+  enabled it replaces the macOS notification; when disabled, the regular
+  notification is shown instead. Try it via the preview button; snooze also
+  suppresses the mascot.
 - **Language:** German and English, switchable in the General tab and
   applied immediately. Default is "System (automatic)" — Wexyd follows the
   macOS language and falls back to English if the system language isn't

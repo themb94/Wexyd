@@ -621,6 +621,28 @@ struct GeneralTab: View {
                     }
                 }
             }
+
+            Section(loc.t(.sectionMascot)) {
+                Toggle(loc.t(.mascotToggle), isOn: $controller.mascotEnabled)
+                Picker(loc.t(.mascotDuration), selection: $controller.mascotDuration) {
+                    Text(loc.t(.mascotDurationManual)).tag(TimeInterval(0))
+                    Text(loc.t(.intervalCustom, 10)).tag(TimeInterval(10))
+                    Text(loc.t(.interval30s)).tag(TimeInterval(30))
+                    Text(loc.t(.interval1m)).tag(TimeInterval(60))
+                }
+                .disabled(!controller.mascotEnabled)
+                HStack {
+                    Button(loc.t(.mascotPreview)) {
+                        controller.previewMascot()
+                    }
+                    Button(loc.t(.mascotResetPosition)) {
+                        controller.resetMascotPosition()
+                    }
+                }
+                Text(loc.t(.mascotDesc))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onAppear {

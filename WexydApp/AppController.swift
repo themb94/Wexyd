@@ -34,12 +34,27 @@ final class AppController: ObservableObject {
         }
     }
 
+    /// Ob das Maskottchen bei erkannten Änderungen erscheint (Allgemein-Tab).
+    /// Reine Shell-Einstellung, deshalb in UserDefaults statt settings.json.
+    @Published var mascotEnabled: Bool {
+        didSet { UserDefaults.standard.set(mascotEnabled, forKey: Self.mascotDefaultsKey) }
+    }
+    private static let mascotDefaultsKey = "WexydMascotEnabled"
+
+    /// Anzeigedauer des Maskottchens in Sekunden; 0 = bleibt stehen, bis der
+    /// User es wegklickt (Standard).
+    @Published var mascotDuration: TimeInterval {
+        didSet { UserDefaults.standard.set(mascotDuration, forKey: Self.mascotDurationKey) }
+    }
+    private static let mascotDurationKey = "WexydMascotDuration"
+
     /// Gemeinsamer Localization-Manager; wird auch in die SwiftUI-Umgebung
     /// injiziert, damit Views und Controller dieselbe Sprachwahl teilen.
     let localization: LocalizationManager
 
     private let engine: WexydEngine
     private let notifications = NotificationPresenter()
+    private let mascot = MascotPresenter()
     private var eventTask: Task<Void, Never>?
 
     init() {
@@ -64,6 +79,12 @@ final class AppController: ObservableObject {
 
         engine = WexydEngine(configuration: configuration)
         launchAtLogin = LoginItemManager.isEnabled
+        // Standard: an — abschaltbar im Allgemein-Tab.
+        mascotEnabled = UserDefaults.standard.object(forKey: Self.mascotDefaultsKey) == nil
+            ? true
+            : UserDefaults.standard.bool(forKey: Self.mascotDefaultsKey)
+        // Standard: 0 = bleibt bis zum Wegklicken stehen.
+        mascotDuration = UserDefaults.standard.object(forKey: Self.mascotDurationKey) as? TimeInterval ?? 0
         statusLine = localization.t(.statusStarting)
 
         LoginItemManager.enableOnFirstLaunch()
@@ -137,6 +158,23 @@ final class AppController: ObservableObject {
         notifications.postTest(title: "Wexyd", body: localization.t(.notifTestBody))
     }
 
+    /// Zeigt das Maskottchen mit einem Vorstellungs-Text (Allgemein-Tab),
+    /// damit der User sieht, wie eine Einblendung aussieht — mit der aktuell
+    /// eingestellten Anzeigedauer.
+    func previewMascot() {
+        mascot.show(MascotAnnouncement(
+            title: "Wexy",
+            message: localization.t(.mascotPreviewBody),
+            hint: localization.t(.mascotHint),
+            url: nil
+        ), autoHideAfter: mascotDuration > 0 ? mascotDuration : nil)
+    }
+
+    /// Setzt Wexys Position auf den Standard (oben rechts) zurück.
+    func resetMascotPosition() {
+        mascot.resetPosition()
+    }
+
     func openNotificationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
             NSWorkspace.shared.open(url)
@@ -191,12 +229,23 @@ final class AppController: ObservableObject {
                     checkInfo[watch.id] = localization.t(.infoChangedSnoozed, time)
                 } else {
                     checkInfo[watch.id] = localization.t(.infoChanged, time)
-                    notifications.postChange(
-                        title: watch.name,
-                        body: localization.summary(for: description.reason),
-                        subtitle: description.currentExcerpt,
-                        url: watch.url
-                    )
+                    // Entweder Maskottchen oder native Notification — beides
+                    // zugleich wäre doppelt gemeldet.
+                    if mascotEnabled {
+                        mascot.show(MascotAnnouncement(
+                            title: watch.name,
+                            message: localization.summary(for: description.reason),
+                            hint: localization.t(.mascotHint),
+                            url: watch.url
+                        ), autoHideAfter: mascotDuration > 0 ? mascotDuration : nil)
+                    } else {
+                        notifications.postChange(
+                            title: watch.name,
+                            body: localization.summary(for: description.reason),
+                            subtitle: description.currentExcerpt,
+                            url: watch.url
+                        )
+                    }
                 }
             case .failed(let message):
                 statusLine = localization.t(.statusErrorAt, time, message)

@@ -38,6 +38,9 @@ enum LocKey: Hashable {
     case sectionStart
     case notifPermission, notifSendTest, notifOpenSettings
     case sectionLanguage, languagePicker, languageSystem, languageEnglish, languageGerman, languageNote
+    // Maskottchen
+    case sectionMascot, mascotToggle, mascotDesc, mascotPreview, mascotHint, mascotPreviewBody
+    case mascotDuration, mascotDurationManual, mascotResetPosition
     // Intervalle
     case interval30s, interval1m, interval5m, interval15m, interval30m, interval1h, intervalCustom
     // Status/Info (dynamisch)
@@ -201,6 +204,16 @@ final class LocalizationManager: ObservableObject {
         .languageGerman: "Deutsch",
         .languageNote: "“System” follows the macOS language; if it isn’t available, English is used.",
 
+        .sectionMascot: "Mascot",
+        .mascotToggle: "Show mascot when a change is detected",
+        .mascotDesc: "Wexy pops up on screen when a page changes and replaces the macOS notification. If the mascot is turned off, the regular notification is shown instead. Clicking the bubble or Wexy himself opens the page. Drag the figure to place Wexy anywhere on the screen — he’ll show up there next time.",
+        .mascotDuration: "Display duration",
+        .mascotDurationManual: "Until dismissed",
+        .mascotResetPosition: "Reset position",
+        .mascotPreview: "Show mascot now",
+        .mascotHint: "Click to open the page",
+        .mascotPreviewBody: "Hi, I’m Wexy! I’ll pop up like this whenever one of your pages changes.",
+
         .interval30s: "30 seconds",
         .interval1m: "1 minute",
         .interval5m: "5 minutes",
@@ -325,6 +338,16 @@ final class LocalizationManager: ObservableObject {
         .languageEnglish: "English",
         .languageGerman: "Deutsch",
         .languageNote: "„System“ folgt der macOS-Sprache; ist sie nicht verfügbar, wird Englisch verwendet.",
+
+        .sectionMascot: "Maskottchen",
+        .mascotToggle: "Maskottchen zeigen, wenn eine Änderung erkannt wird",
+        .mascotDesc: "Wexy erscheint am Bildschirm, wenn sich eine Seite ändert, und ersetzt dabei die macOS-Benachrichtigung. Ist das Maskottchen ausgeschaltet, kommt stattdessen die normale Benachrichtigung. Ein Klick auf die Sprechblase oder auf Wexy selbst öffnet die Seite. Zieh die Figur, um Wexy frei auf dem Bildschirm zu platzieren — dort taucht er beim nächsten Mal wieder auf.",
+        .mascotDuration: "Anzeigedauer",
+        .mascotDurationManual: "Bis zum Wegklicken",
+        .mascotResetPosition: "Position zurücksetzen",
+        .mascotPreview: "Maskottchen jetzt zeigen",
+        .mascotHint: "Klick öffnet die Seite",
+        .mascotPreviewBody: "Hallo, ich bin Wexy! So melde ich mich, wenn sich eine deiner Seiten ändert.",
 
         .interval30s: "30 Sekunden",
         .interval1m: "1 Minute",
