@@ -247,7 +247,7 @@ struct MascotView: View {
     let onFigureDragEnd: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 2) {
             bubble
             // 84×108 = exakt 6 pt pro Sprite-Pixel (14 breit, 18 hoch).
             MascotFigure()
@@ -292,12 +292,62 @@ struct MascotView: View {
             }
         }
         .padding(12)
-        .frame(width: 260, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+        // Rechts Platz für den Zipfel lassen, damit der Text nicht hineinläuft.
+        .padding(.trailing, SpeechBubbleShape.tailLength)
+        .frame(width: 260 + SpeechBubbleShape.tailLength, alignment: .leading)
+        .background(.regularMaterial, in: SpeechBubbleShape())
+        .overlay(SpeechBubbleShape().stroke(.quaternary, lineWidth: 1))
         .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(SpeechBubbleShape())
         .onTapGesture(perform: onOpen)
+    }
+}
+
+/// Sprechblase mit Zipfel am rechten Rand, der auf Wexy zeigt. Eine einzige
+/// durchgehende Kontur (statt Rechteck + aufgesetztem Dreieck), damit der
+/// Rand-Stroke keine Naht an der Zipfel-Basis zeichnet und Material wie
+/// Klickfläche exakt der sichtbaren Form entsprechen.
+struct SpeechBubbleShape: Shape {
+    static let tailLength: CGFloat = 12
+    static let tailWidth: CGFloat = 18
+    static let cornerRadius: CGFloat = 14
+
+    func path(in rect: CGRect) -> Path {
+        let radius = Self.cornerRadius
+        let bodyMaxX = rect.maxX - Self.tailLength
+        let tipY = rect.midY
+
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
+        // Oberkante + Ecke oben rechts
+        path.addArc(
+            tangent1End: CGPoint(x: bodyMaxX, y: rect.minY),
+            tangent2End: CGPoint(x: bodyMaxX, y: rect.minY + radius),
+            radius: radius
+        )
+        // Rechte Kante mit Zipfel Richtung Wexy
+        path.addLine(to: CGPoint(x: bodyMaxX, y: tipY - Self.tailWidth / 2))
+        path.addLine(to: CGPoint(x: rect.maxX, y: tipY))
+        path.addLine(to: CGPoint(x: bodyMaxX, y: tipY + Self.tailWidth / 2))
+        // Ecke unten rechts, Unterkante, Ecke unten links
+        path.addArc(
+            tangent1End: CGPoint(x: bodyMaxX, y: rect.maxY),
+            tangent2End: CGPoint(x: bodyMaxX - radius, y: rect.maxY),
+            radius: radius
+        )
+        path.addArc(
+            tangent1End: CGPoint(x: rect.minX, y: rect.maxY),
+            tangent2End: CGPoint(x: rect.minX, y: rect.maxY - radius),
+            radius: radius
+        )
+        // Linke Kante + Ecke oben links
+        path.addArc(
+            tangent1End: CGPoint(x: rect.minX, y: rect.minY),
+            tangent2End: CGPoint(x: rect.minX + radius, y: rect.minY),
+            radius: radius
+        )
+        path.closeSubpath()
+        return path
     }
 }
 
