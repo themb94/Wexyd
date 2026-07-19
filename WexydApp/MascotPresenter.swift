@@ -26,7 +26,6 @@ final class MascotModel: ObservableObject {
 /// Bewusst reine Shell-Sache: der Core weiß nichts von UI.
 @MainActor
 final class MascotPresenter {
-    private static let displayDuration: TimeInterval = 12
     private static let hideAnimationDuration: TimeInterval = 0.4
     private static let screenMargin: CGFloat = 8
 
@@ -36,7 +35,9 @@ final class MascotPresenter {
     private var autoHideTask: Task<Void, Never>?
     private var orderOutTask: Task<Void, Never>?
 
-    func show(_ announcement: MascotAnnouncement) {
+    /// `autoHideAfter` in Sekunden; `nil` lässt das Maskottchen stehen, bis
+    /// der User es wegklickt (Standard-Einstellung).
+    func show(_ announcement: MascotAnnouncement, autoHideAfter: TimeInterval?) {
         autoHideTask?.cancel()
         orderOutTask?.cancel()
 
@@ -51,10 +52,12 @@ final class MascotPresenter {
             model.visible = true
         }
 
-        autoHideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.displayDuration))
-            guard !Task.isCancelled else { return }
-            self?.hide()
+        if let autoHideAfter {
+            autoHideTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(autoHideAfter))
+                guard !Task.isCancelled else { return }
+                self?.hide()
+            }
         }
     }
 

@@ -41,6 +41,13 @@ final class AppController: ObservableObject {
     }
     private static let mascotDefaultsKey = "WexydMascotEnabled"
 
+    /// Anzeigedauer des Maskottchens in Sekunden; 0 = bleibt stehen, bis der
+    /// User es wegklickt (Standard).
+    @Published var mascotDuration: TimeInterval {
+        didSet { UserDefaults.standard.set(mascotDuration, forKey: Self.mascotDurationKey) }
+    }
+    private static let mascotDurationKey = "WexydMascotDuration"
+
     /// Gemeinsamer Localization-Manager; wird auch in die SwiftUI-Umgebung
     /// injiziert, damit Views und Controller dieselbe Sprachwahl teilen.
     let localization: LocalizationManager
@@ -76,6 +83,8 @@ final class AppController: ObservableObject {
         mascotEnabled = UserDefaults.standard.object(forKey: Self.mascotDefaultsKey) == nil
             ? true
             : UserDefaults.standard.bool(forKey: Self.mascotDefaultsKey)
+        // Standard: 0 = bleibt bis zum Wegklicken stehen.
+        mascotDuration = UserDefaults.standard.object(forKey: Self.mascotDurationKey) as? TimeInterval ?? 0
         statusLine = localization.t(.statusStarting)
 
         LoginItemManager.enableOnFirstLaunch()
@@ -150,14 +159,15 @@ final class AppController: ObservableObject {
     }
 
     /// Zeigt das Maskottchen mit einem Vorstellungs-Text (Allgemein-Tab),
-    /// damit der User sieht, wie eine Einblendung aussieht.
+    /// damit der User sieht, wie eine Einblendung aussieht — mit der aktuell
+    /// eingestellten Anzeigedauer.
     func previewMascot() {
         mascot.show(MascotAnnouncement(
             title: "Wexy",
             message: localization.t(.mascotPreviewBody),
             hint: localization.t(.mascotHint),
             url: nil
-        ))
+        ), autoHideAfter: mascotDuration > 0 ? mascotDuration : nil)
     }
 
     func openNotificationSettings() {
@@ -222,7 +232,7 @@ final class AppController: ObservableObject {
                             message: localization.summary(for: description.reason),
                             hint: localization.t(.mascotHint),
                             url: watch.url
-                        ))
+                        ), autoHideAfter: mascotDuration > 0 ? mascotDuration : nil)
                     } else {
                         notifications.postChange(
                             title: watch.name,
