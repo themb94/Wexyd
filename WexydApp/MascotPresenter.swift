@@ -136,9 +136,9 @@ struct MascotView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             bubble
-            // 90×105 = exakt 5 pt pro Sprite-Pixel (18 breit, 20 hoch + 1 Wipp-Zeile).
+            // 84×108 = exakt 6 pt pro Sprite-Pixel (14 breit, 18 hoch).
             MascotFigure()
-                .frame(width: 90, height: 105)
+                .frame(width: 84, height: 108)
         }
         .padding(14)
         .opacity(model.visible ? 1 : 0)
@@ -180,55 +180,64 @@ struct MascotView: View {
     }
 }
 
-/// „Wexy“ als Pixelart — der Sprite ist als Zeichen-Raster direkt im Code
+/// „Wexy“ als Pixelart-Ausrufezeichen — passend zur Rolle als
+/// Benachrichtigungs-Bote. Der Sprite ist als Zeichen-Raster direkt im Code
 /// definiert (keine Bild-Assets) und wird per `Canvas` mit ganzzahligen
 /// Pixelgrößen gerendert, damit die Kanten gestochen scharf bleiben.
-/// Animiert im klassischen Zwei-Frame-Stil: pixelweises Wippen + Blinzeln,
+/// Animiert im klassischen Zwei-Frame-Stil: der Balken hüpft pixelweise
+/// Richtung Punkt (der Punkt bleibt stehen) und blinzelt regelmäßig —
 /// bewusst ohne weiche Übergänge.
 struct MascotFigure: View {
-    /// 18×20-Raster. Zeichen → Farbe siehe `PixelSpriteView.palette`;
-    /// `.` ist transparent.
-    static let idleFrame: [String] = [
-        "........YY........",
-        "........YY........",
-        "........DD........",
-        "......DDDDDD......",
-        ".....DPPPPPPD.....",
-        "....DPLLPPPPPD....",
-        "...DPLPPPPPPPPD...",
-        "..DPWWWPPPPWWWPD..",
-        "..DPWBWPPPPWBWPD..",
-        "..DPWWWPPPPWWWPD..",
-        "..DPKKPPPPPPKKPD..",
-        "..DPPPBPPPPBPPPD..",
-        "..DPPPPBBBBPPPPD..",
-        "..DPPYYYPPYYYPPD..",
-        "..DPPYOYPPYOYPPD..",
-        "..DPPYYYPPYYYPPD..",
-        "...DPPPPPPPPPPD...",
-        "....DPPPPPPPPD....",
-        ".....DDPPPPDD.....",
-        ".......DDDD.......",
+    /// Balken des Ausrufezeichens (14 Spalten breit), Gesicht im oberen Teil.
+    /// Zeichen → Farbe siehe `PixelSpriteView.palette`; `.` ist transparent.
+    static let bar: [String] = [
+        "...DDDDDDDD...",
+        "..DPLLPPPPPD..",
+        "..DPWWPPWWPD..",
+        "..DPWBPPBWPD..",
+        "..DPWWPPWWPD..",
+        "..DKPPPPPPKD..",
+        "..DPPBPPBPPD..",
+        "..DPPPBBPPPD..",
+        "..DDPPPPPPDD..",
+        "...DPPPPPPD...",
+        "...DDPPPPDD...",
+        "....DPPPPD....",
+        ".....DDDD.....",
     ]
 
-    /// Blinzel-Frame: identisch, nur die Augenzeilen sind geschlossen.
-    static let blinkFrame: [String] = {
-        var rows = idleFrame
-        rows[7] = "..DPPPPPPPPPPPPD.."
-        rows[8] = "..DPBBBPPPPBBBPD.."
-        rows[9] = "..DPPPPPPPPPPPPD.."
+    /// Balken mit geschlossenen Augen (Blinzeln).
+    static let barBlinking: [String] = {
+        var rows = bar
+        rows[2] = "..DPPPPPPPPD.."
+        rows[3] = "..DPBBPPBBPD.."
+        rows[4] = "..DPPPPPPPPD.."
         return rows
     }()
 
+    /// Punkt des Ausrufezeichens.
+    static let dot: [String] = [
+        ".....DDDD.....",
+        "....DLPPPD....",
+        "....DPPPPD....",
+        ".....DDDD.....",
+    ]
+
+    private static let gapRow = ".............."
     private static let frameDuration: TimeInterval = 0.55
+
+    /// Setzt den kompletten Frame zusammen. Beim Wippen rutscht der Balken
+    /// einen Pixel nach unten auf den Punkt zu — der Punkt bleibt an Ort und
+    /// Stelle, die Gesamthöhe (18 Zeilen) ändert sich nicht.
+    static func sprite(bobbed: Bool, blinking: Bool) -> [String] {
+        let bar = blinking ? barBlinking : self.bar
+        return bobbed ? [gapRow] + bar + dot : bar + [gapRow] + dot
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: Self.frameDuration)) { context in
             let tick = Int(context.date.timeIntervalSinceReferenceDate / Self.frameDuration)
-            PixelSpriteView(
-                rows: tick % 7 == 0 ? Self.blinkFrame : Self.idleFrame,
-                bobbed: tick % 2 == 1
-            )
+            PixelSpriteView(rows: Self.sprite(bobbed: tick % 2 == 1, blinking: tick % 7 == 0))
         }
     }
 }
@@ -238,18 +247,14 @@ struct MascotFigure: View {
 /// Kanten und keine Fugen zwischen benachbarten Pixeln.
 struct PixelSpriteView: View {
     let rows: [String]
-    /// Um einen Pixel nach unten versetzt zeichnen (Idle-Wippen).
-    let bobbed: Bool
 
     static let palette: [Character: Color] = [
-        "D": Color(red: 0.16, green: 0.09, blue: 0.30),  // Umriss, dunkles Lila
-        "P": Color(red: 0.55, green: 0.36, blue: 0.85),  // Körper
-        "L": Color(red: 0.73, green: 0.58, blue: 0.96),  // Glanzlicht
+        "D": Color(red: 0.42, green: 0.18, blue: 0.05),  // Umriss, dunkles Rostbraun
+        "P": Color(red: 0.96, green: 0.55, blue: 0.12),  // Körper, Orange
+        "L": Color(red: 1.00, green: 0.75, blue: 0.38),  // Glanzlicht
         "W": Color.white,                                // Augen
-        "B": Color(red: 0.10, green: 0.08, blue: 0.15),  // Pupillen/Mund
-        "Y": Color(red: 1.00, green: 0.80, blue: 0.25),  // Fernglas, Antenne
-        "O": Color(red: 0.80, green: 0.55, blue: 0.10),  // Fernglas-Schattierung
-        "K": Color(red: 0.97, green: 0.56, blue: 0.66),  // Wangen
+        "B": Color(red: 0.15, green: 0.09, blue: 0.05),  // Pupillen/Mund
+        "K": Color(red: 0.93, green: 0.35, blue: 0.22),  // Wangen
     ]
 
     var body: some View {
@@ -257,20 +262,18 @@ struct PixelSpriteView: View {
             let gridWidth = rows.first?.count ?? 0
             let gridHeight = rows.count
             guard gridWidth > 0, gridHeight > 0 else { return }
-            // +1 Zeile Luft, damit das Wippen nicht unten anstößt.
             let pixel = max(1, min(
                 (size.width / CGFloat(gridWidth)).rounded(.down),
-                (size.height / CGFloat(gridHeight + 1)).rounded(.down)
+                (size.height / CGFloat(gridHeight)).rounded(.down)
             ))
             let xOrigin = ((size.width - pixel * CGFloat(gridWidth)) / 2).rounded(.down)
-            let yOrigin = bobbed ? pixel : 0
 
             for (y, row) in rows.enumerated() {
                 for (x, character) in row.enumerated() {
                     guard let color = Self.palette[character] else { continue }
                     let rect = CGRect(
                         x: xOrigin + CGFloat(x) * pixel,
-                        y: yOrigin + CGFloat(y) * pixel,
+                        y: CGFloat(y) * pixel,
                         width: pixel,
                         height: pixel
                     )
