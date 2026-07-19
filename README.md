@@ -1,114 +1,138 @@
 # Wexyd
 
-Menüleisten-App für macOS, die Webseiten auf Änderungen überwacht —
-insbesondere „wieder verfügbar“-Zustände (Tickets, Lagerbestand, Termine) —
-und bei einer erkannten Änderung eine native Notification mit Link zur Seite
-zeigt.
+A macOS menu bar app that watches web pages for changes — especially
+"back in stock" states (tickets, inventory, appointments) — and shows a
+native notification with a link to the page when a change is detected.
 
-Die Architektur und alle Entscheidungen sind in [ARCHITECTURE.md](ARCHITECTURE.md)
-beschrieben. Kurzfassung: plattformunabhängiger Core als Swift Package
-(`WexydCore/`, baut auch unter Linux — von CI erzwungen), dünne macOS-Shell
-(`WexydApp/`).
+The architecture and all design decisions are described in
+[ARCHITECTURE.md](ARCHITECTURE.md). Short version: a platform-independent
+core as a Swift package (`WexydCore/`, also builds on Linux — enforced by
+CI), and a thin macOS shell (`WexydApp/`).
 
-## Anforderungen
+## Installation
 
-- macOS 14 (Sonoma) oder neuer, Apple Silicon
-- Xcode 16 oder neuer
+1. Download the latest `Wexyd-{version}.dmg` from the
+   [Releases page](https://github.com/themb94/wexyd/releases/latest).
+2. Open the DMG and drag **Wexyd** into the **Applications** folder.
+3. Launch Wexyd from **Applications**. The app is signed with a Developer ID
+   and **notarized** by Apple, so it opens without an "unverified
+   developer" warning (on the very first launch, macOS may show the normal
+   "downloaded from the internet" prompt → *Open*).
 
-## Bauen & Starten
+Wexyd is a **pure menu bar app**: a binoculars icon appears in the top-right
+menu bar — **no Dock icon, no window**. Use that icon to reach "Manage
+watches …", "Check now", and the settings.
 
-1. `Wexyd.xcodeproj` in Xcode öffnen.
-2. Im Target *Wexyd* unter *Signing & Capabilities* das eigene Team wählen
-   (automatisches Signieren).
-3. Starten (⌘R). Es erscheint ein Fernglas-Symbol in der Menüleiste —
-   kein Dock-Icon, kein Fenster.
+On first launch:
+- Wexyd asks for **notification** permission → allow it (without it, you
+  won't get notified of changes);
+- Wexyd registers itself as a **login item** (auto-start), which you can
+  disable in System Settings → General → Login Items, or via the toggle in
+  the menu.
 
-Beim ersten Start:
-- fragt die App nach der Berechtigung für Mitteilungen (erlauben),
-- registriert sie sich einmalig als Login-Item (sichtbar und abschaltbar in
-  Systemeinstellungen → Allgemein → Anmeldeobjekte, oder über den Toggle im
-  Menü). Hinweis: Solange die App aus dem Xcode-Build-Ordner (DerivedData)
-  läuft, zeigt das Login-Item dorthin. Für den Dauerbetrieb die gebaute App
-  nach `/Programme` kopieren und einmal von dort starten.
+Verify the checksum before installing (optional):
 
-## Aktueller Stand
-
-- **Verwaltungs-GUI:** Menü → „Watches verwalten …“ öffnet ein Fenster mit
-  Watch-Liste und Editor (Name, URL, Aktiv-Schalter, Intervall pro Watch)
-  sowie einem Allgemein-Tab (Standard-Intervall, Autostart,
-  Benachrichtigungs-Berechtigung inkl. Testbenachrichtigung).
-- **Regeln pro Watch:**
-  - *Automatisch (empfohlen)* — Wexyd erkennt selbst den relevanten
-    Textinhalt und ignoriert Rauschen (Datum, Uhrzeit, Zähler, Session-IDs).
-    Kein Selektor, kein Keyword nötig; meldet, wenn ein bedeutungstragender
-    Textblock hinzukommt oder wegfällt. Standard für neue Watches.
-  - *Jede Änderung* — Hash-Vergleich der rohen Antwort (streng; kann auf
-    dynamischen Seiten häufig auslösen)
-  - *Keyword verschwindet* — z. B. „ausverkauft“: benachrichtigt, sobald das
-    Wort nicht mehr im sichtbaren Text steht
-  - *Keyword erscheint* — z. B. „verfügbar“: benachrichtigt, sobald das Wort
-    auftaucht
-  - *CSS-Selektor* — überwacht gezielt den Textinhalt der Elemente, die auf
-    einen Selektor passen (z. B. `#stock`, `.availability`). Für Fälle, in
-    denen du genau weißt, welcher Bereich zählt; Zahlen werden hier nicht als
-    Rauschen behandelt.
-  Die Text-Regeln (Automatik, Keyword) arbeiten auf dem sichtbaren Text
-  (Scripts, Styles, Meta-Tags und Kommentare zählen nicht) und melden nur den
-  Wechsel in die abonnierte Richtung. Hinweis: Die Automatik wertet reine
-  Zahlen als Rauschen — für „genau dann, wenn die Stückzahl wechselt“ die
-  Keyword- oder CSS-Selektor-Regel nutzen.
-- Bei einem Treffer kommt eine Notification (mit Auszug des neuen Inhalts);
-  Klick darauf öffnet die Seite im Browser. „Jetzt prüfen“ im Menü stößt einen
-  sofortigen Check an.
-- **Snooze pro Watch:** Benachrichtigungen lassen sich im Editor für 1/4/24 h
-  pausieren — die Checks laufen weiter, es wird nur nicht benachrichtigt.
-- **Fehlersichtbarkeit:** Schlägt ein Check fehl, färbt sich das Menüleisten-
-  Icon rot; in der Watch-Liste markieren Symbole Fehler (⚠️) und Snooze (🌙).
-- **„Was hat sich geändert“:** Der Editor und die Notification zeigen einen
-  Vorher/Nachher-Auszug des überwachten Inhalts.
-- **Maskottchen „Wexy“:** Erscheint bei einer erkannten Änderung am Bildschirm
-  (Pixelart-Look) — mit Sprechblase, was sich geändert hat; Klick auf die
-  Sprechblase oder auf Wexy selbst öffnet die Seite. Bleibt standardmäßig
-  stehen, bis er weggeklickt wird; alternativ ist im Allgemein-Tab eine
-  Anzeigedauer (10 s / 30 s / 1 min) wählbar. Die Figur lässt sich frei auf
-  dem Bildschirm verschieben — die Position wird gemerkt und beim nächsten
-  Mal wiederverwendet („Position zurücksetzen“ im Allgemein-Tab). Solange das Maskottchen aktiv ist, ersetzt
-  es die macOS-Benachrichtigung; ausgeschaltet kommt stattdessen wieder die
-  normale Notification. Per Vorschau-Button ausprobierbar; Snooze unterdrückt
-  auch das Maskottchen.
-- **Sprache:** Deutsch und Englisch, umschaltbar im Allgemein-Tab und sofort
-  wirksam. Standard ist „System (automatisch)“ — Wexyd folgt der macOS-Sprache
-  und fällt auf Englisch zurück, wenn die Systemsprache nicht unterstützt wird.
-
-Alle Daten liegen als JSON unter:
-
-```
-~/Library/Application Support/Wexyd/watches.json    ← Watch-Konfiguration
-~/Library/Application Support/Wexyd/state.json      ← letzter bekannter Stand
-~/Library/Application Support/Wexyd/settings.json   ← Standard-Intervall
+```sh
+shasum -a 256 ~/Downloads/Wexyd-0.1.0.dmg
 ```
 
-## Installation (Release-DMG)
+The value must match the one in the `Wexyd-{version}.dmg.sha256` asset (on
+the same release). A Homebrew tap is planned (`brew install --cask …`).
 
-Fertige, signierte und notarisierte DMGs liegen unter
-[Releases](https://github.com/themb94/wexyd/releases). DMG öffnen und Wexyd in
-den Ordner „Programme“ ziehen. Ein Homebrew-Tap ist geplant.
+## Requirements
 
-## Release erstellen
+- **Usage:** macOS 14 (Sonoma) or newer; Apple Silicon or Intel (universal
+  binary).
+- **Development/build:** additionally Xcode 16 or newer.
 
-Ein SemVer-Tag `vX.Y.Z` (z. B. `git tag v0.1.0 && git push origin v0.1.0`)
-startet die Pipeline `.github/workflows/release-macos.yml`, die die App baut,
-mit **Developer ID** signiert, **notarisiert**, das Ticket anheftet, ein DMG
-(`Wexyd-{version}.dmg`) mit SHA256 erzeugt und als GitHub-Release
-veröffentlicht. Einrichtung von Zertifikat, Secrets und Apple-Account:
-siehe [RELEASING.md](RELEASING.md).
+## Build & Run
 
-## Core-Tests (ohne Xcode, auch unter Linux)
+1. Open `Wexyd.xcodeproj` in Xcode.
+2. In the *Wexyd* target, under *Signing & Capabilities*, select your own
+   team (automatic signing).
+3. Run (⌘R). A binoculars icon appears in the menu bar — no Dock icon, no
+   window.
+
+On first launch:
+- the app asks for notification permission (allow it),
+- it registers itself once as a login item (visible and toggleable in
+  System Settings → General → Login Items, or via the toggle in the menu).
+  Note: as long as the app runs from the Xcode build folder (DerivedData),
+  the login item points there. For everyday use, copy the built app to
+  `/Applications` and launch it once from there.
+
+## Current Status
+
+- **Management GUI:** Menu → "Manage watches …" opens a window with a watch
+  list and editor (name, URL, active toggle, interval per watch), plus a
+  General tab (default interval, autostart, notification permission
+  including a test notification).
+- **Rules per watch:**
+  - *Automatic (recommended)* — Wexyd detects the relevant text content
+    itself and ignores noise (dates, times, counters, session IDs). No
+    selector, no keyword needed; notifies when a meaningful text block is
+    added or removed. Default for new watches.
+  - *Any change* — hash comparison of the raw response (strict; can trigger
+    often on dynamic pages)
+  - *Keyword disappears* — e.g. "sold out": notifies as soon as the word is
+    no longer in the visible text
+  - *Keyword appears* — e.g. "available": notifies as soon as the word shows
+    up
+  - *CSS selector* — watches the text content of elements matching a
+    selector (e.g. `#stock`, `.availability`). For cases where you know
+    exactly which area matters; numbers are not treated as noise here.
+  The text rules (Automatic, Keyword) operate on the visible text (scripts,
+  styles, meta tags, and comments don't count) and only notify on the change
+  in the subscribed direction. Note: Automatic treats plain numbers as
+  noise — for "notify exactly when the quantity changes", use the Keyword
+  or CSS-selector rule instead.
+- A match triggers a notification (with an excerpt of the new content);
+  clicking it opens the page in the browser. "Check now" in the menu
+  triggers an immediate check.
+- **Per-watch snooze:** notifications can be paused for 1/4/24 h in the
+  editor — checks keep running, you just won't be notified.
+- **Error visibility:** if a check fails, the menu bar icon turns red; in
+  the watch list, icons mark errors (⚠️) and snooze (🌙).
+- **"What changed":** the editor and the notification show a before/after
+  excerpt of the watched content.
+- **Mascot "Wexy":** an orange pixel-art exclamation mark that pops up on
+  screen when a change is detected — with a speech bubble showing what
+  changed; clicking the bubble or Wexy himself opens the page. By default he
+  stays until dismissed; alternatively a display duration
+  (10 s / 30 s / 1 min) can be chosen in the General tab. The figure can be
+  dragged anywhere on the screen — the position is remembered and reused
+  next time ("Reset position" in the General tab). While the mascot is
+  enabled it replaces the macOS notification; when disabled, the regular
+  notification is shown instead. Try it via the preview button; snooze also
+  suppresses the mascot.
+- **Language:** German and English, switchable in the General tab and
+  applied immediately. Default is "System (automatic)" — Wexyd follows the
+  macOS language and falls back to English if the system language isn't
+  supported.
+
+All data is stored as JSON under:
+
+```
+~/Library/Application Support/Wexyd/watches.json    ← watch configuration
+~/Library/Application Support/Wexyd/state.json       ← last known state
+~/Library/Application Support/Wexyd/settings.json    ← default interval
+```
+
+## Creating a Release
+
+A SemVer tag `vX.Y.Z` (e.g. `git tag v0.1.0 && git push origin v0.1.0`)
+triggers the `.github/workflows/release-macos.yml` pipeline, which builds
+the app, signs it with a **Developer ID**, **notarizes** it, staples the
+ticket, produces a DMG (`Wexyd-{version}.dmg`) with a SHA256 checksum, and
+publishes it as a GitHub release. For certificate/secrets/Apple account
+setup, see [RELEASING.md](RELEASING.md).
+
+## Core Tests (no Xcode required, also runs on Linux)
 
 ```sh
 swift test --package-path WexydCore
 ```
 
-CI führt genau das bei jedem Push in einem Linux-Container aus
-(`.github/workflows/core-linux.yml`) und stellt damit sicher, dass der Core
-frei von Apple-only-Abhängigkeiten bleibt.
+CI runs exactly this on every push in a Linux container
+(`.github/workflows/core-linux.yml`), ensuring the core stays free of
+Apple-only dependencies.

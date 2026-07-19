@@ -159,3 +159,52 @@ end
 ```
 
 Installation für Nutzer: `brew install --cask themb94/tap/wexyd`.
+
+---
+
+## 5. Technische Notizen zur Pipeline
+
+### DMG zweistufig erzeugen (UDRW → UDZO)
+
+Das DMG wird **nicht** direkt aus `hdiutil create -srcfolder … -format UDZO`
+gebaut, sondern in zwei Schritten:
+
+```sh
+hdiutil create -volname "Wexyd $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov rw.dmg
+hdiutil convert rw.dmg -format UDZO -imagekey zlib-level=9 -o "Wexyd-$VERSION.dmg"
+```
+
+Grund: Ein direkt aus `-srcfolder` erzeugtes UDZO-Image ließ sich auf den
+macOS-15-Runnern vom Apple-Notardienst **nicht entpacken**. Das Notar-Log
+meldete dann:
+
+```
+"The contents of the package … could not be extracted."
+"Package … has no signed executables or bundles. No tickets can be generated."
+→ status: Invalid
+```
+
+Der `convert`-Schritt schreibt ein sauberes, mountbares UDIF-Image, das der
+Notardienst inspizieren kann. Die eigentliche App-Notarisierung (Schritt davor)
+war davon nie betroffen.
+
+### notarytool `--force` beim DMG
+
+Beim DMG wird `notarytool submit … --force` verwendet. `--force` überspringt
+nur die **lokale** Format-Vorprüfung des Clients (die UDZO-Images auf macOS 15
+fälschlich ablehnt); die eigentliche Notarisierung auf Apples Servern läuft
+vollständig. Unbedenklich, da die `.app` im DMG bereits notarisiert und
+gestapelt ist und das DMG zusätzlich mit Developer ID signiert wird.
+
+### Debugging: Notar-Log ausgeben
+
+Kommt eine Notarisierung als `Invalid` zurück, nennt das Notar-Log die genaue
+Ursache pro Datei. So holst du es manuell:
+
+```sh
+xcrun notarytool log <submission-id> \
+  --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD"
+```
+
+Die Pipeline macht das automatisch: Bei jedem Nicht-`Accepted`-Status gibt der
+DMG-Schritt das vollständige Log aus und bricht dann ab.
