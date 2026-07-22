@@ -1,8 +1,9 @@
 # Wexyd
 
 A macOS menu bar app that watches web pages for changes — especially
-"back in stock" states (tickets, inventory, appointments) — and shows a
-native notification with a link to the page when a change is detected.
+"back in stock" states (tickets, inventory, appointments) — and alerts you
+with a link to the page when a change is detected: by default via its
+on-screen mascot "Wexy", or a native macOS notification.
 
 The architecture and all design decisions are described in
 [ARCHITECTURE.md](ARCHITECTURE.md). Short version: a platform-independent
@@ -65,8 +66,11 @@ On first launch:
 
 - **Management GUI:** Menu → "Manage watches …" opens a window with a watch
   list and editor (name, URL, active toggle, interval per watch), plus a
-  General tab (default interval, autostart, notification permission
-  including a test notification).
+  General tab (language, default interval, autostart, mascot on/off with
+  display duration and a preview, notification permission including a test
+  notification). Add a watch with the "+" button (enter a URL; the name is
+  optional and defaults to the page), remove the selected one with "–".
+  Check intervals range from 30 seconds to 1 hour.
 - **Rules per watch:**
   - *Automatic (recommended)* — Wexyd detects the relevant text content
     itself and ignores noise (dates, times, counters, session IDs). No
@@ -86,14 +90,15 @@ On first launch:
   in the subscribed direction. Note: Automatic treats plain numbers as
   noise — for "notify exactly when the quantity changes", use the Keyword
   or CSS-selector rule instead.
-- A match triggers a notification (with an excerpt of the new content);
-  clicking it opens the page in the browser. "Check now" in the menu
-  triggers an immediate check.
+- A match triggers an alert with an excerpt of the new content; clicking it
+  opens the page in the browser (by default the on-screen mascot below,
+  otherwise a native notification). "Check now" in the menu triggers an
+  immediate check.
 - **Per-watch snooze:** notifications can be paused for 1/4/24 h in the
   editor — checks keep running, you just won't be notified.
 - **Error visibility:** if a check fails, the menu bar icon turns red; in
   the watch list, icons mark errors (⚠️) and snooze (🌙).
-- **"What changed":** the editor and the notification show a before/after
+- **"What changed":** the editor and the change alert show a before/after
   excerpt of the watched content.
 - **Mascot "Wexy":** an orange pixel-art exclamation mark that pops up on
   screen when a change is detected — with a speech bubble showing what
