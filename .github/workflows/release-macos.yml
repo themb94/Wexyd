@@ -12,8 +12,6 @@
 #   APPLE_TEAM_ID                 10-stellige Team ID (z. B. AB12CD34EF)
 #   APPLE_ID                      Apple-ID-E-Mail des Developer-Accounts
 #   APPLE_APP_SPECIFIC_PASSWORD   app-spezifisches Passwort für notarytool
-#
-# Details zur Einrichtung: siehe RELEASING.md
 
 name: Release (macOS)
 
