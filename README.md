@@ -34,7 +34,7 @@ On first launch:
 Verify the checksum before installing (optional):
 
 ```sh
-shasum -a 256 ~/Downloads/Wexyd-0.1.0.dmg
+shasum -a 256 ~/Downloads/Wexyd-1.0.0.dmg
 ```
 
 The value must match the one in the `Wexyd-{version}.dmg.sha256` asset (on
@@ -141,3 +141,7 @@ swift test --package-path WexydCore
 CI runs exactly this on every push in a Linux container
 (`.github/workflows/core-linux.yml`), ensuring the core stays free of
 Apple-only dependencies.
+
+## License
+
+Wexyd is released under the [MIT License](LICENSE).
