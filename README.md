@@ -122,15 +122,6 @@ All data is stored as JSON under:
 ~/Library/Application Support/Wexyd/settings.json    ← default interval
 ```
 
-## Creating a Release
-
-A SemVer tag `vX.Y.Z` (e.g. `git tag v0.1.0 && git push origin v0.1.0`)
-triggers the `.github/workflows/release-macos.yml` pipeline, which builds
-the app, signs it with a **Developer ID**, **notarizes** it, staples the
-ticket, produces a DMG (`Wexyd-{version}.dmg`) with a SHA256 checksum, and
-publishes it as a GitHub release. The required signing/notarization secrets
-are documented in the workflow file's header.
-
 ## Core Tests (no Xcode required, also runs on Linux)
 
 ```sh
