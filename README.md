@@ -5,10 +5,9 @@ A macOS menu bar app that watches web pages for changes — especially
 with a link to the page when a change is detected: by default via its
 on-screen mascot "Wexy", or a native macOS notification.
 
-The architecture and all design decisions are described in
-[ARCHITECTURE.md](ARCHITECTURE.md). Short version: a platform-independent
-core as a Swift package (`WexydCore/`, also builds on Linux — enforced by
-CI), and a thin macOS shell (`WexydApp/`).
+The project is split into a platform-independent core as a Swift package
+(`WexydCore/`, also builds on Linux — enforced by CI) and a thin macOS shell
+(`WexydApp/`).
 
 ## Installation
 
