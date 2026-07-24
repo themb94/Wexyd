@@ -284,6 +284,12 @@ struct WatchEditor: View {
         case cssSelector
     }
 
+    /// Welches Einzelfeld gerade in einem eigenen Fenster bearbeitet wird.
+    private enum EditorSheet: Int, Identifiable {
+        case name, url, keyword, selector
+        var id: Int { rawValue }
+    }
+
     private let watch: Watch
     @State private var name: String
     @State private var urlString: String
@@ -292,10 +298,14 @@ struct WatchEditor: View {
     @State private var ruleKind: RuleKind
     @State private var keyword: String
     @State private var selector: String
-    @State private var showingKeywordSheet = false
+    @State private var activeSheet: EditorSheet?
+    /// Zuletzt gespeicherter Stand — verhindert doppelte Saves (jeder Save löst
+    /// über die Engine einen frischen Check aus).
+    @State private var lastPersisted: Watch
 
     init(watch: Watch) {
         self.watch = watch
+        _lastPersisted = State(initialValue: watch)
         _name = State(initialValue: watch.name)
         _urlString = State(initialValue: watch.url.absoluteString)
         _isEnabled = State(initialValue: watch.isEnabled)
@@ -330,11 +340,55 @@ struct WatchEditor: View {
             Divider()
             editorForm
         }
-        .sheet(isPresented: $showingKeywordSheet) {
+        .sheet(item: $activeSheet) { sheet in
+            editSheet(for: sheet).environmentObject(loc)
+        }
+    }
+
+    /// Baut das Bearbeiten-Fenster für das jeweilige Feld. Jedes Fenster
+    /// speichert genau sein Feld über den Callback und übernimmt es sofort.
+    @ViewBuilder
+    private func editSheet(for sheet: EditorSheet) -> some View {
+        switch sheet {
+        case .name:
+            SingleFieldSheet(
+                title: loc.t(.fieldName),
+                fieldLabel: loc.t(.fieldName),
+                prompt: loc.t(.fieldName),
+                initial: name,
+                validate: { $0.isEmpty ? loc.t(.validationName) : nil }
+            ) { value in
+                name = value
+                persist()
+            }
+        case .url:
+            SingleFieldSheet(
+                title: loc.t(.fieldURL),
+                fieldLabel: loc.t(.fieldURL),
+                prompt: "https://…",
+                initial: urlString,
+                validate: { Self.isValidURL($0) ? nil : loc.t(.validationURL) }
+            ) { value in
+                urlString = value
+                persist()
+            }
+        case .keyword:
             KeywordSheet(initial: keyword, appears: ruleKind == .keywordAppears) { newKeyword in
                 keyword = newKeyword
+                persist()
             }
-            .environmentObject(loc)
+        case .selector:
+            SingleFieldSheet(
+                title: loc.t(.fieldCSSSelector),
+                fieldLabel: loc.t(.fieldCSSSelector),
+                prompt: loc.t(.cssPrompt),
+                monospaced: true,
+                initial: selector,
+                validate: { $0.isEmpty ? loc.t(.validationSelector) : nil }
+            ) { value in
+                selector = value
+                persist()
+            }
         }
     }
 
@@ -401,15 +455,22 @@ struct WatchEditor: View {
     private var editorForm: some View {
         Form {
             Section(loc.t(.sectionPage)) {
-                TextField(loc.t(.fieldName), text: $name)
-                TextField(loc.t(.fieldURL), text: $urlString, prompt: Text(verbatim: "https://…"))
+                fieldRow(label: loc.t(.fieldName),
+                         value: name.isEmpty ? loc.t(.watchNewName) : name) {
+                    activeSheet = .name
+                }
+                fieldRow(label: loc.t(.fieldURL), value: trimmedURL) {
+                    activeSheet = .url
+                }
                 Toggle(loc.t(.fieldActive), isOn: $isEnabled)
+                    .onChange(of: isEnabled) { _, _ in persist() }
                 Picker(loc.t(.fieldInterval), selection: $interval) {
                     Text(loc.t(.intervalDefault)).tag(TimeInterval?.none)
                     ForEach(Intervals.choices, id: \.self) { value in
                         Text(loc.intervalLabel(value)).tag(TimeInterval?.some(value))
                     }
                 }
+                .onChange(of: interval) { _, _ in persist() }
             }
 
             Section(loc.t(.sectionWatchWhat)) {
@@ -420,6 +481,7 @@ struct WatchEditor: View {
                     Text(loc.t(.ruleKeywordAppears)).tag(RuleKind.keywordAppears)
                     Text(loc.t(.ruleCSS)).tag(RuleKind.cssSelector)
                 }
+                .onChange(of: ruleKind) { _, _ in persist() }
                 switch ruleKind {
                 case .smartContent:
                     Text(loc.t(.ruleSmartDesc))
@@ -430,25 +492,32 @@ struct WatchEditor: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 case .keywordDisappears, .keywordAppears:
-                    HStack {
-                        Text(keyword.isEmpty ? loc.t(.keywordNone) : keyword)
-                            .foregroundStyle(keyword.isEmpty ? .secondary : .primary)
-                            .lineLimit(1)
-                        Spacer()
-                        Button(keyword.isEmpty ? loc.t(.keywordButtonSet) : loc.t(.keywordButtonChange)) {
-                            showingKeywordSheet = true
-                        }
+                    fieldRow(label: loc.t(.fieldKeyword),
+                             value: keyword.isEmpty ? loc.t(.keywordNone) : keyword) {
+                        activeSheet = .keyword
                     }
                     Text(ruleKind == .keywordDisappears ? loc.t(.ruleKeywordDisappearsDesc) : loc.t(.ruleKeywordAppearsDesc))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(loc.t(.validationKeyword))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 case .cssSelector:
-                    TextField(loc.t(.fieldCSSSelector), text: $selector, prompt: Text(loc.t(.cssPrompt)))
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
+                    fieldRow(label: loc.t(.fieldCSSSelector),
+                             value: selector.isEmpty ? loc.t(.keywordNone) : selector,
+                             monospaced: true) {
+                        activeSheet = .selector
+                    }
                     Text(loc.t(.ruleCSSDesc))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if selector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(loc.t(.validationSelector))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
 
@@ -479,21 +548,29 @@ struct WatchEditor: View {
                 }
             }
 
-            Section {
-                HStack {
-                    if let message = validationMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                    Spacer()
-                    Button(loc.t(.actionSave), action: save)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(validationMessage != nil)
-                }
-            }
         }
         .formStyle(.grouped)
+    }
+
+    /// Eine Formular-Zeile, die den aktuellen Wert eines Feldes zeigt und per
+    /// Stift-Button ein eigenes Bearbeiten-Fenster öffnet.
+    @ViewBuilder
+    private func fieldRow(label: String, value: String, monospaced: Bool = false,
+                          edit: @escaping () -> Void) -> some View {
+        LabeledContent(label) {
+            HStack(spacing: 8) {
+                Text(value)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .font(monospaced ? .system(.body, design: .monospaced) : .body)
+                Button(action: edit) {
+                    Image(systemName: "square.and.pencil")
+                }
+                .buttonStyle(.borderless)
+                .help(label)
+            }
+        }
     }
 
     /// Der aktuelle Stand des Watches aus dem Controller — nötig, weil Snooze
@@ -520,50 +597,136 @@ struct WatchEditor: View {
         urlString.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var validationMessage: String? {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return loc.t(.validationName)
-        }
-        guard let url = URL(string: trimmedURL),
+    /// http/https-URL mit Host? (Validierung im URL-Fenster.)
+    private static func isValidURL(_ string: String) -> Bool {
+        guard let url = URL(string: string),
               let scheme = url.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
               url.host != nil else {
-            return loc.t(.validationURL)
+            return false
         }
-        let needsKeyword = ruleKind == .keywordDisappears || ruleKind == .keywordAppears
-        if needsKeyword, keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return loc.t(.validationKeyword)
-        }
-        if ruleKind == .cssSelector, selector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return loc.t(.validationSelector)
-        }
-        return nil
+        return true
     }
 
-    private func save() {
-        guard validationMessage == nil, let url = URL(string: trimmedURL) else { return }
+    /// Baut aus dem aktuellen Editor-Stand einen gültigen Watch — oder nil,
+    /// wenn etwas fehlt (z. B. Keyword/Selektor noch nicht gesetzt).
+    private func validatedWatch() -> Watch? {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, Self.isValidURL(trimmedURL),
+              let url = URL(string: trimmedURL) else {
+            return nil
+        }
+        let trimmedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSelector = selector.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rule: DetectionRule
+        switch ruleKind {
+        case .smartContent:
+            rule = .smartContent
+        case .anyChange:
+            rule = .anyChange
+        case .keywordDisappears:
+            guard !trimmedKeyword.isEmpty else { return nil }
+            rule = .keywordDisappears(trimmedKeyword)
+        case .keywordAppears:
+            guard !trimmedKeyword.isEmpty else { return nil }
+            rule = .keywordAppears(trimmedKeyword)
+        case .cssSelector:
+            guard !trimmedSelector.isEmpty else { return nil }
+            rule = .cssSelector(trimmedSelector)
+        }
         // Vom Live-Stand ausgehen, damit extern gesetzte Felder (z. B. Snooze)
-        // beim Sichern der bearbeiteten Felder erhalten bleiben.
+        // erhalten bleiben.
         var updated = liveWatch
-        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.name = trimmedName
         updated.url = url
         updated.isEnabled = isEnabled
         updated.checkInterval = interval
-        let trimmedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedSelector = selector.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch ruleKind {
-        case .smartContent:
-            updated.rule = .smartContent
-        case .anyChange:
-            updated.rule = .anyChange
-        case .keywordDisappears:
-            updated.rule = .keywordDisappears(trimmedKeyword)
-        case .keywordAppears:
-            updated.rule = .keywordAppears(trimmedKeyword)
-        case .cssSelector:
-            updated.rule = .cssSelector(trimmedSelector)
+        updated.rule = rule
+        return updated
+    }
+
+    /// Übernimmt Änderungen automatisch — aber nur bei gültigem Stand und nur,
+    /// wenn sich an den bearbeitbaren Feldern gegenüber dem zuletzt gespeicherten
+    /// Watch wirklich etwas geändert hat (sonst überflüssige Checks).
+    private func persist() {
+        guard let updated = validatedWatch() else { return }
+        guard updated.name != lastPersisted.name
+            || updated.url != lastPersisted.url
+            || updated.isEnabled != lastPersisted.isEnabled
+            || updated.checkInterval != lastPersisted.checkInterval
+            || updated.rule != lastPersisted.rule else {
+            return
         }
+        lastPersisted = updated
         controller.save(updated)
+    }
+}
+
+/// Kleines Fenster zum Bearbeiten eines einzelnen Textfeldes (Name, URL,
+/// Selektor). Speichert genau dieses Feld über den `onSave`-Callback.
+struct SingleFieldSheet: View {
+    @EnvironmentObject private var loc: LocalizationManager
+    @Environment(\.dismiss) private var dismiss
+
+    let title: String
+    let fieldLabel: String
+    let prompt: String
+    var monospaced = false
+    let initial: String
+    /// Liefert nil, wenn der getrimmte Wert gültig ist, sonst eine Meldung.
+    let validate: (String) -> String?
+    let onSave: (String) -> Void
+
+    @State private var value: String
+
+    init(title: String, fieldLabel: String, prompt: String, monospaced: Bool = false,
+         initial: String, validate: @escaping (String) -> String?,
+         onSave: @escaping (String) -> Void) {
+        self.title = title
+        self.fieldLabel = fieldLabel
+        self.prompt = prompt
+        self.monospaced = monospaced
+        self.initial = initial
+        self.validate = validate
+        self.onSave = onSave
+        _value = State(initialValue: initial)
+    }
+
+    private var trimmed: String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var error: String? { validate(trimmed) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.headline)
+
+            TextField(fieldLabel, text: $value, prompt: Text(prompt))
+                .textFieldStyle(.roundedBorder)
+                .font(monospaced ? .system(.body, design: .monospaced) : .body)
+                .onSubmit(commit)
+
+            if let error, !trimmed.isEmpty {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button(loc.t(.actionCancel)) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(loc.t(.actionSave), action: commit)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(error != nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+
+    private func commit() {
+        guard error == nil else { return }
+        onSave(trimmed)
+        dismiss()
     }
 }
 
