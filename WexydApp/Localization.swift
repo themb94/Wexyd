@@ -16,7 +16,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 /// damit Tippfehler zum Compilerfehler werden.
 enum LocKey: Hashable {
     // Menü
-    case menuCheckNow, menuManage, menuLaunchAtLogin, menuQuit
+    case menuCheckNow, menuManage, menuLaunchAtLogin, menuCheckForUpdates, menuQuit
     // Tabs
     case tabWatches, tabGeneral
     // Watch-Liste
@@ -139,6 +139,7 @@ final class LocalizationManager: ObservableObject {
         .menuCheckNow: "Check now",
         .menuManage: "Manage watches …",
         .menuLaunchAtLogin: "Launch at login",
+        .menuCheckForUpdates: "Check for updates …",
         .menuQuit: "Quit Wexyd",
 
         .tabWatches: "Watches",
@@ -274,6 +275,7 @@ final class LocalizationManager: ObservableObject {
         .menuCheckNow: "Jetzt prüfen",
         .menuManage: "Watches verwalten …",
         .menuLaunchAtLogin: "Beim Anmelden starten",
+        .menuCheckForUpdates: "Auf Updates prüfen …",
         .menuQuit: "Wexyd beenden",
 
         .tabWatches: "Watches",

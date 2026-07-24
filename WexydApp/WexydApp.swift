@@ -8,12 +8,14 @@ struct WexydApp: App {
     static let manageWindowID = "manage"
 
     @StateObject private var controller = AppController()
+    @StateObject private var updater = UpdaterController()
 
     var body: some Scene {
         MenuBarExtra {
             MenuContent()
                 .environmentObject(controller)
                 .environmentObject(controller.localization)
+                .environmentObject(updater)
         } label: {
             // Rot eingefärbt, sobald ein Watch im Fehlerzustand ist.
             Image(systemName: controller.menuBarSymbolName)

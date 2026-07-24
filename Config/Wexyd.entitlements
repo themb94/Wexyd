@@ -6,5 +6,15 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- Sparkle in der Sandbox: erlaubt dem App-Prozess, den eingebetteten
+	     XPC-Installer-Dienst per Mach-Namen zu erreichen. Die beiden Namen
+	     leiten sich zur Laufzeit aus der Bundle-ID ab (…-spks/-spku) — daher
+	     $(PRODUCT_BUNDLE_IDENTIFIER) statt hartkodiert. Siehe
+	     https://sparkle-project.org/documentation/sandboxing/ -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spku</string>
+	</array>
 </dict>
 </plist>

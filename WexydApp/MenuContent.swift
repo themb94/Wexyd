@@ -5,6 +5,7 @@ import WexydCore
 struct MenuContent: View {
     @EnvironmentObject private var controller: AppController
     @EnvironmentObject private var loc: LocalizationManager
+    @EnvironmentObject private var updater: UpdaterController
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -38,6 +39,13 @@ struct MenuContent: View {
         .keyboardShortcut(",")
 
         Toggle(loc.t(.menuLaunchAtLogin), isOn: $controller.launchAtLogin)
+
+        Button {
+            updater.checkForUpdates()
+        } label: {
+            Label(loc.t(.menuCheckForUpdates), systemImage: "arrow.down.circle")
+        }
+        .disabled(!updater.canCheckForUpdates)
 
         Divider()
 

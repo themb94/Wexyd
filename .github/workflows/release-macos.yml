@@ -12,6 +12,12 @@
 #   APPLE_TEAM_ID                 10-stellige Team ID (z. B. AB12CD34EF)
 #   APPLE_ID                      Apple-ID-E-Mail des Developer-Accounts
 #   APPLE_APP_SPECIFIC_PASSWORD   app-spezifisches Passwort für notarytool
+#   SPARKLE_EDDSA_PRIVATE_KEY     privater EdDSA-Schlüssel für die Appcast-
+#                                 Signatur (Sparkle-Auto-Update). Einmalig mit
+#                                 Sparkles `generate_keys` erzeugen; der zuge-
+#                                 hörige public key gehört in Config/Info.plist
+#                                 (SUPublicEDKey). Details: README, Abschnitt
+#                                 „Auto-Update (Sparkle)“.
 
 name: Release (macOS)
 
@@ -257,6 +263,51 @@ jobs:
           # Endkontrolle wie bei einem frischen Download
           spctl --assess --type open --context context:primary-signature -v "$DMG" || true
 
+      - name: Appcast erzeugen & signieren (Sparkle)
+        id: appcast
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          SPARKLE_VERSION: "2.6.4"
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SPARKLE_EDDSA_PRIVATE_KEY:-}" ]; then
+            echo "::error::Secret SPARKLE_EDDSA_PRIVATE_KEY fehlt. Einmalig mit Sparkles 'generate_keys' erzeugen (siehe README, Abschnitt 'Auto-Update (Sparkle)') und als Actions-Secret hinterlegen."
+            exit 1
+          fi
+
+          # Sparkles CLI-Tools (generate_appcast, sign_update) laden.
+          TOOLS="$RUNNER_TEMP/sparkle-tools"
+          mkdir -p "$TOOLS"
+          curl -fsSL \
+            "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
+            -o "$RUNNER_TEMP/sparkle.tar.xz"
+          tar -xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$TOOLS"
+
+          # Privaten Schlüssel als Datei bereitstellen (nie ins Repo).
+          KEYFILE="$RUNNER_TEMP/sparkle_ed_private_key"
+          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" > "$KEYFILE"
+          chmod 600 "$KEYFILE"
+
+          # Nur das aktuelle DMG in einen frischen Ordner legen; generate_appcast
+          # liest Version, Länge und Mindest-macOS direkt aus dem Bundle und
+          # signiert das Archiv mit dem EdDSA-Schlüssel.
+          OUTDIR="$RUNNER_TEMP/appcast"
+          rm -rf "$OUTDIR"
+          mkdir -p "$OUTDIR"
+          cp "${{ steps.dmg.outputs.path }}" "$OUTDIR/"
+
+          "$TOOLS/bin/generate_appcast" \
+            --ed-key-file "$KEYFILE" \
+            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/" \
+            --link "https://github.com/${{ github.repository }}" \
+            "$OUTDIR"
+
+          test -f "$OUTDIR/appcast.xml"
+          echo "path=$OUTDIR/appcast.xml" >> "$GITHUB_OUTPUT"
+          echo "Erzeugter Appcast:"
+          cat "$OUTDIR/appcast.xml"
+
       - name: SHA256 berechnen
         id: checksum
         run: |
@@ -281,6 +332,7 @@ jobs:
           files: |
             ${{ steps.dmg.outputs.path }}
             ${{ steps.dmg.outputs.path }}.sha256
+            ${{ steps.appcast.outputs.path }}
           body: |
             ## Wexyd ${{ steps.version.outputs.version }}
 

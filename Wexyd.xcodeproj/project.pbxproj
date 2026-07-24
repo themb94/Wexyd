@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		E1A00012000000000000000A /* WexydCore in Frameworks */ = {isa = PBXBuildFile; productRef = E1A00011000000000000000A /* WexydCore */; };
+		E1A00022000000000000000A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E1A00021000000000000000A /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		E1A00001000000000000000A /* Wexyd.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wexyd.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1A00014000000000000000A /* Wexyd.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Wexyd.entitlements; sourceTree = "<group>"; };
+		E1A00015000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -29,6 +31,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E1A00012000000000000000A /* WexydCore in Frameworks */,
+				E1A00022000000000000000A /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -56,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				E1A00014000000000000000A /* Wexyd.entitlements */,
+				E1A00015000000000000000A /* Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -81,6 +85,7 @@
 			name = Wexyd;
 			packageProductDependencies = (
 				E1A00011000000000000000A /* WexydCore */,
+				E1A00021000000000000000A /* Sparkle */,
 			);
 			productName = Wexyd;
 			productReference = E1A00001000000000000000A /* Wexyd.app */;
@@ -112,6 +117,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				E1A00010000000000000000A /* XCLocalSwiftPackageReference "WexydCore" */,
+				E1A00020000000000000000A /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1A00004000000000000000A /* Products */;
@@ -274,6 +280,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Marcel Brück";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -298,6 +305,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Marcel Brück";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -342,10 +350,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		E1A00020000000000000000A /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		E1A00011000000000000000A /* WexydCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WexydCore;
+		};
+		E1A00021000000000000000A /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E1A00020000000000000000A /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

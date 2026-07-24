@@ -39,6 +39,58 @@ shasum -a 256 ~/Downloads/Wexyd-1.0.0.dmg
 The value must match the one in the `Wexyd-{version}.dmg.sha256` asset (on
 the same release). A Homebrew tap is planned (`brew install --cask …`).
 
+Once installed, Wexyd **keeps itself up to date** — see
+[Auto-Update (Sparkle)](#auto-update-sparkle) below.
+
+## Auto-Update (Sparkle)
+
+Wexyd updates itself via [Sparkle](https://sparkle-project.org), the standard
+update framework for macOS apps outside the App Store. There is nothing to do
+as a user:
+
+- Wexyd checks for a new version **automatically in the background** (about
+  once a day) and offers to install it. You can also trigger a check any time
+  via the menu → **"Check for updates …"**.
+- Updates are pulled from the project's GitHub Releases. Every release ships a
+  signed `appcast.xml`; the `SUFeedURL` points at the `latest` release, so the
+  app always sees the newest version.
+- Each update's DMG is verified twice before it runs: Apple's notarization
+  (Gatekeeper) **and** an EdDSA signature that Sparkle checks against the
+  public key baked into the app. A tampered download is rejected.
+
+### One-time maintainer setup
+
+Auto-update needs a single EdDSA key pair. Generate it **once** with Sparkle's
+tool (the key stays valid across all future releases):
+
+```sh
+# Downloads Sparkle's CLI tools; the key is stored in your login keychain.
+./bin/generate_keys
+```
+
+`generate_keys` prints a **public key** and stores the private key in your
+keychain. Then:
+
+1. Put the printed public key into `Config/Info.plist` under `SUPublicEDKey`
+   (replacing the `REPLACE_WITH_SPARKLE_EDDSA_PUBLIC_KEY` placeholder), commit
+   it. This is safe to publish — it only lets clients *verify* updates.
+2. Export the **private** key and store it as the repository secret
+   `SPARKLE_EDDSA_PRIVATE_KEY` (Settings → Secrets and variables → Actions):
+
+   ```sh
+   ./bin/generate_keys -x sparkle_private_key   # writes the private key to a file
+   # paste the file's contents into the SPARKLE_EDDSA_PRIVATE_KEY secret,
+   # then delete the file
+   ```
+
+   Never commit the private key. The release pipeline uses it to sign each
+   release's `appcast.xml`.
+
+After that, cutting a release works exactly as before — push a `vX.Y.Z` tag.
+The pipeline builds, signs, notarizes, **generates and signs the appcast**, and
+uploads it alongside the DMG. Installed copies pick up the new version on their
+next check.
+
 ## Requirements
 
 - **Usage:** macOS 14 (Sonoma) or newer; Apple Silicon or Intel (universal

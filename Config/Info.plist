@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Sparkle-Auto-Update.
+
+	     Der Rest der Info.plist (CFBundleShortVersionString aus MARKETING_VERSION,
+	     LSUIElement, Copyright …) wird weiterhin von Xcode generiert
+	     (GENERATE_INFOPLIST_FILE = YES) und in diese Basis eingemischt. Hier
+	     stehen nur die Schlüssel, die Sparkle zwingend im Bundle braucht. -->
+
+	<!-- Appcast-Feed: der GitHub-„latest“-Redirect liefert stets die appcast.xml
+	     des neuesten Releases, die die Release-Pipeline signiert hochlädt. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/themb94/wexyd/releases/latest/download/appcast.xml</string>
+
+	<!-- Öffentlicher EdDSA-Schlüssel (nur die Verifikationshälfte). Er MUSS mit
+	     dem privaten Schlüssel im Repository-Secret SPARKLE_EDDSA_PRIVATE_KEY
+	     zusammenpassen. Einmalig mit Sparkles `generate_keys` erzeugen und den
+	     ausgegebenen public key hier eintragen — siehe README, Abschnitt
+	     „Auto-Update (Sparkle)“. -->
+	<key>SUPublicEDKey</key>
+	<string>REPLACE_WITH_SPARKLE_EDDSA_PUBLIC_KEY</string>
+
+	<!-- Standardmäßig automatisch (einmal pro Tag) im Hintergrund nach Updates
+	     suchen. Der User kann das im ersten Update-Dialog jederzeit ändern. -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+
+	<!-- Nötig für die Sandbox: Sparkle installiert Updates über einen
+	     eingebetteten XPC-Installer-Dienst statt über einen Helper mit
+	     Root-Rechten. -->
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+</dict>
+</plist>
